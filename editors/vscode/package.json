@@ -1,0 +1,26 @@
+{
+    "name": "vscode-ipar",
+    "displayName": "IPAR Language Support",
+    "description": "Syntax highlighting and language server integration for the English-only IPAR programming language",
+    "version": "1.0.0",
+    "publisher": "ipar-lang",
+    "engines": {
+        "vscode": "^1.60.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+        "languages": [{
+            "id": "ipar",
+            "aliases": ["IPAR", "ipar"],
+            "extensions": [".ipar"],
+            "configuration": "./language-configuration.json"
+        }],
+        "grammars": [{
+            "language": "ipar",
+            "scopeName": "source.ipar",
+            "path": "./syntaxes/ipar.tmLanguage.json"
+        }]
+    }
+}

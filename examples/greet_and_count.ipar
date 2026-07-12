@@ -1,0 +1,30 @@
+Note this program greets the user and counts to five
+
+Function greet(name)
+    Show("Hello there")
+    Show(name)
+    Return "done"
+End
+
+Set username = "Ayush"
+Set ignored = greet(username)
+
+Set counter = 0
+While counter < 5
+    Set counter = counter + 1
+    Show(counter)
+End
+
+Set age = 20
+If age > 18
+    Show("You are an adult.")
+Else
+    Show("You are a minor.")
+End
+
+Function add(first, second)
+    Return first + second
+End
+
+Set sum = add(4, 7)
+Show(sum)

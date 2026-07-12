@@ -1,0 +1,12 @@
+Note Handy math helper library.
+
+Define square with x.
+    Give back x multiplied by x.
+End define.
+
+Define absolute with x.
+    If x is less than 0 then.
+        Give back negative 1 multiplied by x.
+    End if.
+    Give back x.
+End define.

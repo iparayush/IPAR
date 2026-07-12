@@ -1,0 +1,4 @@
+[console_scripts]
+ipar = ipar_lang.cli:main
+ipm = ipar_lang.ipm:main
+

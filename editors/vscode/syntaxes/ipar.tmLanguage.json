@@ -1,0 +1,80 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "IPAR",
+    "patterns": [
+        {
+            "include": "#comments"
+        },
+        {
+            "include": "#keywords"
+        },
+        {
+            "include": "#operators"
+        },
+        {
+            "include": "#values"
+        },
+        {
+            "include": "#numbers"
+        }
+    ],
+    "repository": {
+        "comments": {
+            "name": "comment.block.ipar",
+            "begin": "\\b(Note|note)\\b",
+            "end": "\\.",
+            "beginCaptures": {
+                "0": { "name": "keyword.control.note.ipar" }
+            }
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "name": "keyword.control.ipar",
+                    "match": "\\b(?i:Set|Change|Increase|Decrease|Show|Ask|If|then|ElseIf|Else|End|While|For|Repeat|times|in|Function|with|Return|Call)\\b"
+                },
+                {
+                    "name": "keyword.other.store.ipar",
+                    "match": "\\b(?i:and\\s+store\\s+the\\s+result\\s+in)\\b"
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.word.ipar",
+                    "match": "\\b(?i:plus|minus|multiplied\\s+by|divided\\s+by|modulo|is\\s+equal\\s+to|is\\s+not\\s+equal\\s+to|is\\s+greater\\s+than|is\\s+less\\s+than|is\\s+at\\s+least|is\\s+at\\s+most|and|or|not|negative|the\\s+length\\s+of|joined\\s+with)\\b"
+                }
+            ]
+        },
+        "values": {
+            "patterns": [
+                {
+                    "name": "constant.language.boolean.ipar",
+                    "match": "\\b(?i:true|false)\\b"
+                },
+                {
+                    "name": "keyword.other.text.ipar",
+                    "match": "\\b(?i:the\\s+text)\\b"
+                },
+                {
+                    "name": "keyword.other.list.ipar",
+                    "match": "\\b(?i:the\\s+list)\\b"
+                }
+            ]
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.point.ipar",
+                    "match": "\\bpoint\\b"
+                },
+                {
+                    "name": "constant.numeric.ipar",
+                    "match": "\\b[0-9]+\\b"
+                }
+            ]
+        }
+    ],
+    "scopeName": "source.ipar"
+}

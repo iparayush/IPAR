@@ -1,0 +1,10 @@
+{
+    "name": "my_project",
+    "version": "1.0.0",
+    "description": "An IPAR package",
+    "entry": "main.ipar",
+    "dependencies": {
+        "math": "latest",
+        "utils": "latest"
+    }
+}

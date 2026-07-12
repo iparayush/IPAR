@@ -1,0 +1,15 @@
+Note Utility helpers.
+
+Define max with a, b.
+    If a is greater than b then.
+        Give back a.
+    End if.
+    Give back b.
+End define.
+
+Define min with a, b.
+    If a is less than b then.
+        Give back a.
+    End if.
+    Give back b.
+End define.
