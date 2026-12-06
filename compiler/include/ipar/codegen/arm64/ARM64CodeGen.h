@@ -3,7 +3,6 @@
 #include "ipar/ir/IR.h"
 #include "ipar/codegen/arm64/ARM64Instruction.h"
 #include "ipar/codegen/arm64/ARM64AsmEmitter.h"
-#include "ipar/codegen/arm64/ARM64Encoder.h"
 #include <unordered_map>
 #include <vector>
 #include <string>
@@ -18,8 +17,6 @@ public:
 
     const std::vector<AsmFunction>& getFunctions() const { return m_functions; }
     const std::vector<AsmStringConstant>& getStrings() const { return m_strings; }
-
-    std::vector<EncodedFunction> encodeAll() const;
 
 private:
     void generateFunction(const IRFunction& fn);

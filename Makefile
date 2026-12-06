@@ -15,9 +15,7 @@ COMPILER_CORE_SRCS = \
 	compiler/src/codegen/llvm/LLVMIRCodeGen.cpp \
 	compiler/src/codegen/arm64/ARM64Registers.cpp \
 	compiler/src/codegen/arm64/ARM64AsmEmitter.cpp \
-	compiler/src/codegen/arm64/ARM64Encoder.cpp \
 	compiler/src/codegen/arm64/ARM64CodeGen.cpp \
-	compiler/src/object/MachOEmitter.cpp \
 	compiler/src/object/AssemblerDriver.cpp \
 	compiler/src/linker/Linker.cpp \
 	compiler/src/driver/Driver.cpp

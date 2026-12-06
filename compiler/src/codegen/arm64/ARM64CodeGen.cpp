@@ -438,12 +438,4 @@ void ARM64CodeGen::generate() {
     }
 }
 
-std::vector<EncodedFunction> ARM64CodeGen::encodeAll() const {
-    std::vector<EncodedFunction> encoded;
-    for (const auto& fn : m_functions) {
-        encoded.push_back(ARM64Encoder::encodeFunction(fn.name, fn.instructions));
-    }
-    return encoded;
-}
-
 } // namespace ipar
