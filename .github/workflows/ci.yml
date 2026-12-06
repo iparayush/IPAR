@@ -1,0 +1,46 @@
+name: IPAR CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake make python3
+
+      - name: Check toolchain versions
+        run: |
+          clang++ --version
+          clang --version
+          python3 --version
+          cmake --version
+
+      - name: Build and run tests (Makefile)
+        run: |
+          make clean
+          make
+          make test
+          python3 tools/run_tests.py
+
+      - name: Build and run tests (CMake)
+        run: |
+          cmake -S . -B build-ci -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
+          cmake --build build-ci --parallel
+          ctest --test-dir build-ci --output-on-failure
