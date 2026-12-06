@@ -714,6 +714,28 @@ void testReplExecution() {
     assertContains(res.output, "42\n", "REPL expression evaluation output");
 }
 
+void testFormatterCLI() {
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_fmt_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpSrc);
+        out << "fn add(a: int,b: int)->int{\nlet s=a + b;\nif s > 0{\nreturn s;\n}else{\nreturn 0;\n}\n}\n";
+    }
+    auto res = runShell("./bin/iparc fmt \"" + tmpSrc.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+    assertTrue(res.exitCode == 0, "iparc fmt failed:\n" + res.output);
+    std::string expected =
+        "fn add(a: int, b: int) -> int {\n"
+        "    let s=a + b;\n"
+        "    if s > 0 {\n"
+        "        return s;\n"
+        "    } else {\n"
+        "        return 0;\n"
+        "    }\n"
+        "}\n";
+    assertTrue(res.output == expected, "Unexpected fmt output:\n" + res.output);
+}
+
 } // namespace
 
 int main() {
@@ -742,7 +764,8 @@ int main() {
         {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime},
         {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM},
         {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards},
-        {"E2E: interactive REPL evaluation", testReplExecution}
+        {"E2E: interactive REPL evaluation", testReplExecution},
+        {"E2E: iparc fmt source formatter", testFormatterCLI}
     };
 
     int passed = 0;

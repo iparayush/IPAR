@@ -1,4 +1,5 @@
 #include "ipar/driver/Driver.h"
+#include "ipar/driver/Formatter.h"
 #include "ipar/driver/Process.h"
 #include "ipar/diagnostics/Diagnostic.h"
 #include "ipar/lexer/Lexer.h"
@@ -252,6 +253,7 @@ void Driver::printHelp() {
               << "    emit-llvm <file>   Output LLVM intermediate representation (.ll)\n"
               << "    emit-asm <file>    Output target ARM64 assembly\n"
               << "    emit-obj <file>    Output native relocatable object file (.o)\n"
+              << "    fmt <file>         Format IPAR source code (use -w to write in-place)\n"
               << "    repl               Start interactive IPAR read-eval-print loop\n"
               << "    doctor             Inspect toolchain, LLVM/Clang, and runtime health\n"
               << "    version            Print compiler version\n"
@@ -562,6 +564,8 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
         opts.command = DriverCommand::Check;
     } else if (firstArg == "repl") {
         opts.command = DriverCommand::Repl;
+    } else if (firstArg == "fmt") {
+        opts.command = DriverCommand::Fmt;
     } else if (firstArg == "emit-ir" || firstArg == "--emit-ir") {
         opts.command = DriverCommand::EmitIR;
     } else if (firstArg == "emit-llvm" || firstArg == "--emit-llvm") {
@@ -645,6 +649,8 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
             opts.optLevel = 3;
         } else if (arg == "--verbose") {
             opts.isVerbose = true;
+        } else if (arg == "-w" || arg == "--write") {
+            opts.formatInPlace = true;
         } else if (arg == "--color") {
             if (i + 1 >= argc) {
                 opts.hasCliError = true;
@@ -719,6 +725,37 @@ int Driver::run(int argc, char* argv[]) {
         std::cerr << "\033[1;31merror:\033[0m No input file specified.\n"
                   << "Run 'iparc help' for usage.\n";
         return 1;
+    }
+
+    if (opts.command == DriverCommand::Fmt) {
+        std::ifstream file(opts.inputFile);
+        if (!file.is_open()) {
+            std::cerr << "error: Could not open input file: " << opts.inputFile << "\n";
+            return 1;
+        }
+        std::stringstream buffer;
+        buffer << file.rdbuf();
+        file.close();
+
+        std::string formatted = formatIparSource(buffer.str());
+        if (opts.formatInPlace) {
+            std::ofstream out(opts.inputFile, std::ios::binary);
+            if (!out.is_open()) {
+                std::cerr << "error: Could not write formatted file: " << opts.inputFile << "\n";
+                return 1;
+            }
+            out << formatted;
+        } else if (!opts.outputFile.empty()) {
+            std::ofstream out(opts.outputFile, std::ios::binary);
+            if (!out.is_open()) {
+                std::cerr << "error: Could not write output file: " << opts.outputFile << "\n";
+                return 1;
+            }
+            out << formatted;
+        } else {
+            std::cout << formatted;
+        }
+        return 0;
     }
 
     {

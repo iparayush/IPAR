@@ -16,6 +16,7 @@ enum class DriverCommand {
     EmitObj,
     Doctor,
     Repl,
+    Fmt,
     Version,
     Help
 };
@@ -34,6 +35,7 @@ struct DriverOptions {
     bool isDebug{false};
     bool isRelease{true};
     bool isVerbose{false};
+    bool formatInPlace{false};
     bool hasExplicitTarget{false};
     int optLevel{2};
     ColorMode colorMode{ColorMode::Auto};

@@ -19,6 +19,7 @@ COMPILER_CORE_SRCS = \
 	compiler/src/object/AssemblerDriver.cpp \
 	compiler/src/linker/Linker.cpp \
 	compiler/src/driver/Process.cpp \
+	compiler/src/driver/Formatter.cpp \
 	compiler/src/driver/Driver.cpp
 
 COMPILER_CORE_OBJS = $(COMPILER_CORE_SRCS:.cpp=.o)
