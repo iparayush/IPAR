@@ -16,6 +16,7 @@ public:
 
 private:
     const Token& peek() const;
+    const Token& peekNext() const;
     const Token& previous() const;
     bool isAtEnd() const;
     const Token& advance();
@@ -27,6 +28,7 @@ private:
     void synchronize();
 
     // Declarations
+    std::unique_ptr<StructDecl> parseStruct();
     std::unique_ptr<FunctionDecl> parseFunction();
     std::unique_ptr<VarDeclStmt> parseVarDecl(bool isConst);
 
@@ -58,6 +60,7 @@ private:
     std::vector<Token> m_tokens;
     DiagnosticEngine& m_diag;
     size_t m_current{0};
+    bool m_allowStructLiteral{true};
 };
 
 } // namespace ipar

@@ -44,6 +44,9 @@ void RangeExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void ArrayLiteralExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void IndexExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void IndexAssignExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void StructLiteralExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void MemberExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void MemberAssignExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 
 void BlockStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void VarDeclStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
@@ -55,6 +58,7 @@ void BreakStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void ContinueStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void ReturnStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 
+void StructDecl::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void FunctionDecl::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void Program::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 

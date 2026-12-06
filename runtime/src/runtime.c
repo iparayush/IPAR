@@ -185,6 +185,53 @@ void ipar_array_push_ptr(void* raw, void* val) {
     ipar_array_push(raw, (int64_t)(intptr_t)val);
 }
 
+void* ipar_struct_new(int64_t fieldCount) {
+    if (fieldCount <= 0) fieldCount = 1;
+    void* mem = calloc((size_t)fieldCount, sizeof(int64_t));
+    if (!mem) {
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_struct_new\n");
+        exit(1);
+    }
+    return mem;
+}
+
+int64_t ipar_struct_get(void* s, int64_t idx) {
+    if (!s || idx < 0) {
+        fprintf(stderr, "ipar panic: invalid struct field access\n");
+        exit(1);
+    }
+    return ((int64_t*)s)[idx];
+}
+
+void ipar_struct_set(void* s, int64_t idx, int64_t val) {
+    if (!s || idx < 0) {
+        fprintf(stderr, "ipar panic: invalid struct field write\n");
+        exit(1);
+    }
+    ((int64_t*)s)[idx] = val;
+}
+
+double ipar_struct_get_f64(void* s, int64_t idx) {
+    int64_t bits = ipar_struct_get(s, idx);
+    double out = 0.0;
+    memcpy(&out, &bits, sizeof(double));
+    return out;
+}
+
+void ipar_struct_set_f64(void* s, int64_t idx, double val) {
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    ipar_struct_set(s, idx, bits);
+}
+
+void* ipar_struct_get_ptr(void* s, int64_t idx) {
+    return (void*)(intptr_t)ipar_struct_get(s, idx);
+}
+
+void ipar_struct_set_ptr(void* s, int64_t idx, void* val) {
+    ipar_struct_set(s, idx, (int64_t)(intptr_t)val);
+}
+
 const char* ipar_input(void) {
     size_t cap = 128;
     size_t len = 0;

@@ -17,6 +17,7 @@ enum class TypeKind {
     String,
     Char,
     Array,
+    Struct,
     Custom
 };
 
@@ -40,6 +41,7 @@ struct Type {
                     name = "[" + (elementType ? elementType->name : "unknown") +
                            (arraySize >= 0 ? "; " + std::to_string(arraySize) : "") + "]";
                     break;
+                case TypeKind::Struct: name = "struct"; break;
                 case TypeKind::Custom: name = "custom"; break;
             }
         }
@@ -52,6 +54,7 @@ struct Type {
     bool isString() const { return kind == TypeKind::String; }
     bool isChar() const { return kind == TypeKind::Char; }
     bool isArray() const { return kind == TypeKind::Array; }
+    bool isStruct() const { return kind == TypeKind::Struct; }
 
     bool operator==(const Type& other) const {
         if (kind != other.kind) return false;
@@ -75,6 +78,9 @@ struct Type {
     static std::shared_ptr<Type> makeVoid() { return std::make_shared<Type>(TypeKind::Void); }
     static std::shared_ptr<Type> makeArray(std::shared_ptr<Type> elem, int64_t size = -1) {
         return std::make_shared<Type>(TypeKind::Array, "", std::move(elem), size);
+    }
+    static std::shared_ptr<Type> makeStruct(std::string structName) {
+        return std::make_shared<Type>(TypeKind::Struct, std::move(structName));
     }
 };
 
@@ -219,6 +225,40 @@ struct IndexAssignExpr : public Expr {
     void accept(ASTVisitor& visitor) override;
 };
 
+struct StructLiteralField {
+    std::string name;
+    std::unique_ptr<Expr> value;
+    SourceLocation location;
+    size_t resolvedIndex{0};
+};
+
+struct StructLiteralExpr : public Expr {
+    std::string structName;
+    std::vector<StructLiteralField> fields;
+    StructLiteralExpr(std::string name, std::vector<StructLiteralField> f, SourceLocation loc)
+        : structName(std::move(name)), fields(std::move(f)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
+struct MemberExpr : public Expr {
+    std::unique_ptr<Expr> object;
+    std::string member;
+    size_t fieldIndex{0};
+    MemberExpr(std::unique_ptr<Expr> obj, std::string mem, SourceLocation loc)
+        : object(std::move(obj)), member(std::move(mem)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
+struct MemberAssignExpr : public Expr {
+    std::unique_ptr<Expr> object;
+    std::string member;
+    std::unique_ptr<Expr> value;
+    size_t fieldIndex{0};
+    MemberAssignExpr(std::unique_ptr<Expr> obj, std::string mem, std::unique_ptr<Expr> val, SourceLocation loc)
+        : object(std::move(obj)), member(std::move(mem)), value(std::move(val)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
 // Statements
 struct BlockStmt : public Stmt {
     std::vector<std::unique_ptr<Stmt>> statements;
@@ -306,7 +346,22 @@ struct FunctionDecl : public ASTNode {
     void accept(ASTVisitor& visitor) override;
 };
 
+struct StructFieldDecl {
+    std::string name;
+    std::shared_ptr<Type> type;
+    SourceLocation location;
+};
+
+struct StructDecl : public ASTNode {
+    std::string name;
+    std::vector<StructFieldDecl> fields;
+    StructDecl(std::string n, std::vector<StructFieldDecl> f, SourceLocation loc)
+        : name(std::move(n)), fields(std::move(f)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
 struct Program : public ASTNode {
+    std::vector<std::unique_ptr<StructDecl>> structs;
     std::vector<std::unique_ptr<FunctionDecl>> functions;
     std::vector<std::unique_ptr<VarDeclStmt>> globals;
     explicit Program(SourceLocation loc = {}) { location = loc; }
@@ -331,6 +386,9 @@ public:
     virtual void visit(ArrayLiteralExpr& node) = 0;
     virtual void visit(IndexExpr& node) = 0;
     virtual void visit(IndexAssignExpr& node) = 0;
+    virtual void visit(StructLiteralExpr& node) = 0;
+    virtual void visit(MemberExpr& node) = 0;
+    virtual void visit(MemberAssignExpr& node) = 0;
 
     virtual void visit(BlockStmt& node) = 0;
     virtual void visit(VarDeclStmt& node) = 0;
@@ -342,6 +400,7 @@ public:
     virtual void visit(ContinueStmt& node) = 0;
     virtual void visit(ReturnStmt& node) = 0;
 
+    virtual void visit(StructDecl& node) = 0;
     virtual void visit(FunctionDecl& node) = 0;
     virtual void visit(Program& node) = 0;
 };

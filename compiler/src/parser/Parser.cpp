@@ -12,6 +12,13 @@ const Token& Parser::peek() const {
     return m_tokens[m_current];
 }
 
+const Token& Parser::peekNext() const {
+    static const Token kEmptyEof{};
+    if (m_tokens.empty()) return kEmptyEof;
+    if (m_current + 1 >= m_tokens.size()) return m_tokens.back();
+    return m_tokens[m_current + 1];
+}
+
 const Token& Parser::previous() const {
     static const Token kEmptyEof{};
     if (m_tokens.empty()) return kEmptyEof;
@@ -64,6 +71,7 @@ void Parser::synchronize() {
         if (previous().type == TokenType::Semicolon) return;
         switch (peek().type) {
             case TokenType::KwFn:
+            case TokenType::KwStruct:
             case TokenType::KwLet:
             case TokenType::KwConst:
             case TokenType::KwIf:
@@ -110,6 +118,32 @@ std::shared_ptr<Type> Parser::parseType() {
     m_diag.error("E1002", "Expected type name, found '" + tok.lexeme + "'", tok.location, tok.length(),
                  "supported types: int, float, bool, string, char, void");
     return nullptr;
+}
+
+std::unique_ptr<StructDecl> Parser::parseStruct() {
+    SourceLocation loc = previous().location;
+    const Token& nameTok = consume(TokenType::Identifier, "Expected struct name after 'struct'");
+    std::string name = nameTok.lexeme;
+
+    consume(TokenType::LBrace, "Expected '{' after struct name");
+    std::vector<StructFieldDecl> fields;
+
+    while (!check(TokenType::RBrace) && !isAtEnd()) {
+        const Token& fieldNameTok = consume(TokenType::Identifier, "Expected field name in struct");
+        consume(TokenType::Colon, "Expected ':' after field name '" + fieldNameTok.lexeme + "'");
+        auto fieldType = parseType();
+        fields.push_back({fieldNameTok.lexeme, fieldType, fieldNameTok.location});
+
+        if (!match(TokenType::Comma) && !match(TokenType::Semicolon)) {
+            if (!check(TokenType::RBrace)) {
+                consume(TokenType::Comma, "Expected ',' or '}' after struct field");
+                break;
+            }
+        }
+    }
+
+    consume(TokenType::RBrace, "Expected '}' after struct body");
+    return std::make_unique<StructDecl>(name, std::move(fields), loc);
 }
 
 std::unique_ptr<FunctionDecl> Parser::parseFunction() {
@@ -187,7 +221,10 @@ std::unique_ptr<BlockStmt> Parser::parseBlock() {
 
 std::unique_ptr<Stmt> Parser::parseIfStatement() {
     SourceLocation loc = previous().location; // 'if'
+    bool prevAllow = m_allowStructLiteral;
+    m_allowStructLiteral = false;
     auto condition = parseExpression();
+    m_allowStructLiteral = prevAllow;
 
     consume(TokenType::LBrace, "Expected '{' after if condition");
     auto thenBlock = parseBlock();
@@ -207,7 +244,10 @@ std::unique_ptr<Stmt> Parser::parseIfStatement() {
 
 std::unique_ptr<Stmt> Parser::parseWhileStatement() {
     SourceLocation loc = previous().location; // 'while'
+    bool prevAllow = m_allowStructLiteral;
+    m_allowStructLiteral = false;
     auto condition = parseExpression();
+    m_allowStructLiteral = prevAllow;
 
     consume(TokenType::LBrace, "Expected '{' after while condition");
     auto body = parseBlock();
@@ -222,7 +262,10 @@ std::unique_ptr<Stmt> Parser::parseForStatement() {
 
     consume(TokenType::KwIn, "Expected 'in' after iterator variable", "e.g. for " + iterName + " in 0..10");
 
+    bool prevAllow = m_allowStructLiteral;
+    m_allowStructLiteral = false;
     auto rangeExpr = parseRange();
+    m_allowStructLiteral = prevAllow;
     std::unique_ptr<RangeExpr> range;
     if (dynamic_cast<RangeExpr*>(rangeExpr.get()) != nullptr) {
         range.reset(static_cast<RangeExpr*>(rangeExpr.release()));
@@ -311,6 +354,11 @@ std::unique_ptr<Program> Parser::parseProgram() {
             if (fn) {
                 prog->functions.push_back(std::move(fn));
             }
+        } else if (match(TokenType::KwStruct)) {
+            auto st = parseStruct();
+            if (st) {
+                prog->structs.push_back(std::move(st));
+            }
         } else if (match(TokenType::KwLet)) {
             auto var = parseVarDecl(false);
             if (var) {
@@ -355,7 +403,13 @@ std::unique_ptr<Expr> Parser::parseAssignment() {
                 std::move(idxExpr->array), std::move(idxExpr->index), std::move(value), loc);
         }
 
-        m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable or array element");
+        MemberExpr* memExpr = dynamic_cast<MemberExpr*>(expr.get());
+        if (memExpr) {
+            return std::make_unique<MemberAssignExpr>(
+                std::move(memExpr->object), memExpr->member, std::move(value), loc);
+        }
+
+        m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable, array element, or struct field");
     } else if (match({TokenType::PlusEqual, TokenType::MinusEqual, TokenType::StarEqual,
                       TokenType::SlashEqual, TokenType::PercentEqual})) {
         TokenType opTok = previous().type;
@@ -552,6 +606,20 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
             }
             consume(TokenType::RParen, "Expected ')' after function arguments");
             expr = std::make_unique<CallExpr>(name, std::move(args), loc);
+        } else if (m_allowStructLiteral && check(TokenType::LBrace) &&
+                   (peekNext().type == TokenType::RBrace || peekNext().type == TokenType::Identifier)) {
+            advance(); // consume '{'
+            std::vector<StructLiteralField> fields;
+            if (!check(TokenType::RBrace)) {
+                do {
+                    const Token& fname = consume(TokenType::Identifier, "Expected field name in struct literal");
+                    consume(TokenType::Colon, "Expected ':' after field name '" + fname.lexeme + "'");
+                    auto fval = parseExpression();
+                    fields.push_back({fname.lexeme, std::move(fval), fname.location, 0});
+                } while (match(TokenType::Comma) && !check(TokenType::RBrace));
+            }
+            consume(TokenType::RBrace, "Expected '}' after struct literal");
+            expr = std::make_unique<StructLiteralExpr>(name, std::move(fields), loc);
         } else if (match({TokenType::PlusPlus, TokenType::MinusMinus})) {
             bool isInc = (previous().type == TokenType::PlusPlus);
             return std::make_unique<UpdateExpr>(name, isInc, false, loc);
@@ -559,7 +627,10 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
             expr = std::make_unique<IdentifierExpr>(name, loc);
         }
     } else if (match(TokenType::LParen)) {
+        bool prevAllow = m_allowStructLiteral;
+        m_allowStructLiteral = true;
         expr = parseExpression();
+        m_allowStructLiteral = prevAllow;
         consume(TokenType::RParen, "Expected ')' after expression");
     } else {
         const Token& tok = peek();
@@ -568,12 +639,19 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
         return std::make_unique<IntLiteralExpr>(0, tok.location);
     }
 
-    // Postfix indexing (supports a[i], fn()[i], matrix[i][j])
-    while (match(TokenType::LBracket)) {
-        SourceLocation idxLoc = previous().location;
-        auto index = parseExpression();
-        consume(TokenType::RBracket, "Expected ']' after array index");
-        expr = std::make_unique<IndexExpr>(std::move(expr), std::move(index), idxLoc);
+    // Postfix indexing and member access (supports a[i], p.x, pts[0].y, r.origin.x)
+    while (true) {
+        if (match(TokenType::LBracket)) {
+            SourceLocation idxLoc = previous().location;
+            auto index = parseExpression();
+            consume(TokenType::RBracket, "Expected ']' after array index");
+            expr = std::make_unique<IndexExpr>(std::move(expr), std::move(index), idxLoc);
+        } else if (match(TokenType::Dot)) {
+            const Token& memTok = consume(TokenType::Identifier, "Expected field name after '.'");
+            expr = std::make_unique<MemberExpr>(std::move(expr), memTok.lexeme, memTok.location);
+        } else {
+            break;
+        }
     }
 
     return expr;

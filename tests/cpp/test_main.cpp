@@ -335,6 +335,30 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2028"), "Expected E2028 for push on fixed-size array");
     }
+    {
+        std::ifstream f("tests/semantic/err_struct_unknown_field.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_struct_unknown_field.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2035"), "Expected E2035 for unknown struct field");
+    }
+    {
+        std::ifstream f("tests/semantic/err_struct_missing_field.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_struct_missing_field.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2033"), "Expected E2033 for missing struct field");
+    }
+    {
+        std::ifstream f("tests/semantic/err_unknown_type.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_unknown_type.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2032"), "Expected E2032 for unknown type");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -476,7 +500,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"},
         {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"},
         {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"},
-        {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"}
+        {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"},
+        {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

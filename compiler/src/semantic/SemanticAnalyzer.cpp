@@ -102,13 +102,63 @@ const std::vector<FunctionSignature>* SemanticAnalyzer::lookupFunctionsByName(co
     return &it->second;
 }
 
+std::shared_ptr<Type> SemanticAnalyzer::resolveType(const std::shared_ptr<Type>& type, SourceLocation loc) {
+    if (!type) return nullptr;
+    if (type->kind == TypeKind::Array) {
+        auto elem = resolveType(type->elementType, loc);
+        return Type::makeArray(elem, type->arraySize);
+    }
+    if (type->kind == TypeKind::Custom || type->kind == TypeKind::Struct) {
+        if (m_structs.find(type->name) != m_structs.end()) {
+            return Type::makeStruct(type->name);
+        }
+        m_diag.error("E2032", "Unknown type '" + type->name + "'", loc, type->name.length());
+        return Type::makeInt();
+    }
+    return type;
+}
+
 bool SemanticAnalyzer::analyze(Program& program) {
+    // Pass 0: Register struct definitions
+    for (auto& st : program.structs) {
+        if (m_structs.find(st->name) != m_structs.end()) {
+            m_diag.error("E2030", "Duplicate struct definition '" + st->name + "'",
+                         st->location, st->name.length());
+            continue;
+        }
+        StructInfo info;
+        info.name = st->name;
+        for (size_t i = 0; i < st->fields.size(); ++i) {
+            if (info.fieldIndices.find(st->fields[i].name) != info.fieldIndices.end()) {
+                m_diag.error("E2031", "Duplicate field '" + st->fields[i].name + "' in struct '" + st->name + "'",
+                             st->fields[i].location, st->fields[i].name.length());
+                continue;
+            }
+            info.fieldIndices[st->fields[i].name] = info.fields.size();
+            info.fields.push_back(st->fields[i]);
+        }
+        m_structs[st->name] = std::move(info);
+    }
+    // Resolve field types after all struct names are known (allows self/mutual struct refs)
+    for (auto& st : program.structs) {
+        auto it = m_structs.find(st->name);
+        if (it == m_structs.end()) continue;
+        for (auto& f : it->second.fields) {
+            f.type = resolveType(f.type, f.location);
+        }
+        for (auto& f : st->fields) {
+            f.type = resolveType(f.type, f.location);
+        }
+    }
+
     // Pass 1: Register function signatures first so global initializers can call functions
     for (auto& fn : program.functions) {
         std::vector<std::shared_ptr<Type>> paramTypes;
-        for (const auto& p : fn->params) {
+        for (auto& p : fn->params) {
+            p.type = resolveType(p.type, p.location);
             paramTypes.push_back(p.type);
         }
+        fn->returnType = resolveType(fn->returnType, fn->location);
         // Check for duplicate function
         if (lookupFunction(fn->name, paramTypes)) {
             m_diag.error("E2001", "Function '" + fn->name + "' is already defined with these parameter types",
@@ -460,6 +510,137 @@ void SemanticAnalyzer::visit(IndexAssignExpr& node) {
     node.inferredType = arrT->elementType ? arrT->elementType : Type::makeInt();
 }
 
+void SemanticAnalyzer::visit(StructLiteralExpr& node) {
+    auto it = m_structs.find(node.structName);
+    if (it == m_structs.end()) {
+        m_diag.error("E2032", "Unknown struct type '" + node.structName + "'",
+                     node.location, node.structName.length());
+        for (auto& f : node.fields) {
+            if (f.value) f.value->accept(*this);
+        }
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    const StructInfo& info = it->second;
+    std::vector<bool> seen(info.fields.size(), false);
+
+    for (auto& f : node.fields) {
+        if (f.value) {
+            f.value->accept(*this);
+        }
+        auto fit = info.fieldIndices.find(f.name);
+        if (fit == info.fieldIndices.end()) {
+            m_diag.error("E2035", "Struct '" + node.structName + "' has no field named '" + f.name + "'",
+                         f.location, f.name.length());
+            continue;
+        }
+        size_t idx = fit->second;
+        if (seen[idx]) {
+            m_diag.error("E2031", "Field '" + f.name + "' specified more than once",
+                         f.location, f.name.length());
+            continue;
+        }
+        seen[idx] = true;
+        f.resolvedIndex = idx;
+
+        auto expectedT = info.fields[idx].type;
+        auto gotT = f.value ? f.value->inferredType : nullptr;
+        if (expectedT && gotT && *expectedT != *gotT) {
+            m_diag.error("E2014", "Field '" + f.name + "' expects " + expectedT->name + ", got " + gotT->name,
+                         f.value->location, exprHighlightLength(f.value.get()));
+        }
+    }
+
+    for (size_t i = 0; i < info.fields.size(); ++i) {
+        if (!seen[i]) {
+            m_diag.error("E2033", "Missing field '" + info.fields[i].name + "' in '" + node.structName + "' literal",
+                         node.location, node.structName.length());
+        }
+    }
+
+    node.inferredType = Type::makeStruct(node.structName);
+}
+
+void SemanticAnalyzer::visit(MemberExpr& node) {
+    node.object->accept(*this);
+    auto objT = node.object->inferredType;
+    if (!objT || !objT->isStruct()) {
+        m_diag.error("E2034", "Cannot access field '" + node.member + "' on non-struct type " +
+                                  (objT ? objT->name : "unknown"),
+                     node.location, node.member.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    auto sit = m_structs.find(objT->name);
+    if (sit == m_structs.end()) {
+        m_diag.error("E2032", "Unknown struct type '" + objT->name + "'",
+                     node.location, objT->name.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    auto fit = sit->second.fieldIndices.find(node.member);
+    if (fit == sit->second.fieldIndices.end()) {
+        m_diag.error("E2035", "Struct '" + objT->name + "' has no field named '" + node.member + "'",
+                     node.location, node.member.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    node.fieldIndex = fit->second;
+    node.inferredType = sit->second.fields[node.fieldIndex].type;
+}
+
+void SemanticAnalyzer::visit(MemberAssignExpr& node) {
+    node.object->accept(*this);
+    node.value->accept(*this);
+
+    if (auto* id = dynamic_cast<IdentifierExpr*>(node.object.get())) {
+        const VariableSymbol* sym = m_currentScope->lookupVariable(id->name);
+        if (sym && sym->isConst) {
+            m_diag.error("E2010", "Cannot mutate field of constant '" + id->name + "'",
+                         node.object->location, id->name.length());
+        }
+    }
+
+    auto objT = node.object->inferredType;
+    if (!objT || !objT->isStruct()) {
+        m_diag.error("E2034", "Cannot assign field '" + node.member + "' on non-struct type " +
+                                  (objT ? objT->name : "unknown"),
+                     node.location, node.member.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    auto sit = m_structs.find(objT->name);
+    if (sit == m_structs.end()) {
+        m_diag.error("E2032", "Unknown struct type '" + objT->name + "'",
+                     node.location, objT->name.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    auto fit = sit->second.fieldIndices.find(node.member);
+    if (fit == sit->second.fieldIndices.end()) {
+        m_diag.error("E2035", "Struct '" + objT->name + "' has no field named '" + node.member + "'",
+                     node.location, node.member.length());
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    node.fieldIndex = fit->second;
+    auto fieldT = sit->second.fields[node.fieldIndex].type;
+    auto valT = node.value->inferredType;
+    if (fieldT && valT && *fieldT != *valT) {
+        m_diag.error("E2011", "Cannot assign value of type " + valT->name + " to field '" + node.member + "' of type " + fieldT->name,
+                     node.value->location, exprHighlightLength(node.value.get()));
+    }
+
+    node.inferredType = fieldT;
+}
+
 void SemanticAnalyzer::visit(BlockStmt& node) {
     pushScope();
     for (auto& s : node.statements) {
@@ -469,7 +650,7 @@ void SemanticAnalyzer::visit(BlockStmt& node) {
 }
 
 void SemanticAnalyzer::visit(VarDeclStmt& node) {
-    std::shared_ptr<Type> varType = node.declaredType;
+    std::shared_ptr<Type> varType = resolveType(node.declaredType, node.location);
 
     if (node.initializer) {
         node.initializer->accept(*this);
@@ -613,6 +794,10 @@ void SemanticAnalyzer::visit(ReturnStmt& node) {
                          node.location, 6);
         }
     }
+}
+
+void SemanticAnalyzer::visit(StructDecl& node) {
+    (void)node;
 }
 
 void SemanticAnalyzer::visit(FunctionDecl& node) {

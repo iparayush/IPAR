@@ -40,6 +40,15 @@ void* ipar_array_get_ptr(void* arr, int64_t idx);
 void ipar_array_set_ptr(void* arr, int64_t idx, void* val);
 void ipar_array_push_ptr(void* arr, void* val);
 
+// Struct helpers
+void* ipar_struct_new(int64_t fieldCount);
+int64_t ipar_struct_get(void* s, int64_t idx);
+void ipar_struct_set(void* s, int64_t idx, int64_t val);
+double ipar_struct_get_f64(void* s, int64_t idx);
+void ipar_struct_set_f64(void* s, int64_t idx, double val);
+void* ipar_struct_get_ptr(void* s, int64_t idx);
+void ipar_struct_set_ptr(void* s, int64_t idx, void* val);
+
 // Input & utility
 const char* ipar_input(void);
 void ipar_exit(int32_t code);

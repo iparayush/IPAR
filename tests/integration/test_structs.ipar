@@ -1,0 +1,31 @@
+struct Point {
+    x: int,
+    y: int,
+}
+
+struct Rect {
+    origin: Point,
+    label: string,
+}
+
+fn translate(p: Point, dx: int, dy: int) -> Point {
+    return Point { x: p.x + dx, y: p.y + dy };
+}
+
+fn main() {
+    let p = Point { y: 4, x: 3 };
+    println(p.x);
+    println(p.y);
+
+    p.x = 10;
+    let moved = translate(p, 5, -1);
+    println(moved.x);
+    println(moved.y);
+
+    let r = Rect { origin: moved, label: "box" };
+    println(r.origin.x);
+    println(r.label);
+
+    let pts: [Point] = [p, moved];
+    println(pts[1].y);
+}

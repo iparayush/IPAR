@@ -167,6 +167,13 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
        << "declare ptr @ipar_array_get_ptr(ptr, i64)\n"
        << "declare void @ipar_array_set_ptr(ptr, i64, ptr)\n"
        << "declare void @ipar_array_push_ptr(ptr, ptr)\n"
+       << "declare ptr @ipar_struct_new(i64)\n"
+       << "declare i64 @ipar_struct_get(ptr, i64)\n"
+       << "declare void @ipar_struct_set(ptr, i64, i64)\n"
+       << "declare double @ipar_struct_get_f64(ptr, i64)\n"
+       << "declare void @ipar_struct_set_f64(ptr, i64, double)\n"
+       << "declare ptr @ipar_struct_get_ptr(ptr, i64)\n"
+       << "declare void @ipar_struct_set_ptr(ptr, i64, ptr)\n"
        << "declare ptr @ipar_input()\n"
        << "declare void @ipar_exit(i32)\n\n";
 
@@ -196,6 +203,13 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
     sigs["ipar_array_get_ptr"] = {LLType::Ptr,  {LLType::Ptr, LLType::I64}};
     sigs["ipar_array_set_ptr"] = {LLType::Void, {LLType::Ptr, LLType::I64, LLType::Ptr}};
     sigs["ipar_array_push_ptr"]= {LLType::Void, {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_struct_new"]    = {LLType::Ptr,  {LLType::I64}};
+    sigs["ipar_struct_get"]    = {LLType::I64,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_struct_set"]    = {LLType::Void, {LLType::Ptr, LLType::I64, LLType::I64}};
+    sigs["ipar_struct_get_f64"]= {LLType::F64,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_struct_set_f64"]= {LLType::Void, {LLType::Ptr, LLType::I64, LLType::F64}};
+    sigs["ipar_struct_get_ptr"]= {LLType::Ptr,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_struct_set_ptr"]= {LLType::Void, {LLType::Ptr, LLType::I64, LLType::Ptr}};
     sigs["ipar_input"]         = {LLType::Ptr,  {}};
     sigs["ipar_exit"]       = {LLType::Void, {LLType::I32}};
 

@@ -29,6 +29,9 @@ public:
     void visit(ArrayLiteralExpr& node) override;
     void visit(IndexExpr& node) override;
     void visit(IndexAssignExpr& node) override;
+    void visit(StructLiteralExpr& node) override;
+    void visit(MemberExpr& node) override;
+    void visit(MemberAssignExpr& node) override;
 
     void visit(BlockStmt& node) override;
     void visit(VarDeclStmt& node) override;
@@ -40,6 +43,7 @@ public:
     void visit(ContinueStmt& node) override;
     void visit(ReturnStmt& node) override;
 
+    void visit(StructDecl& node) override;
     void visit(FunctionDecl& node) override;
     void visit(Program& node) override;
 
@@ -75,6 +79,7 @@ private:
     // Evaluated expression result operand
     IROperand m_lastValue;
     std::vector<VarDeclStmt*> m_pendingGlobalInits;
+    std::unordered_map<std::string, size_t> m_structFieldCounts;
 
     struct LoopTarget {
         std::string continueLabel;

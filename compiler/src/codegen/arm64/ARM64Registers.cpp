@@ -12,6 +12,7 @@ static const char* const kRegNames[] = {
 std::string_view arm64RegName(ARM64Reg reg) {
     uint8_t idx = static_cast<uint8_t>(reg);
     if (idx < 32) return kRegNames[idx];
+    if (idx == 32) return "xzr";
     return "unknown";
 }
 

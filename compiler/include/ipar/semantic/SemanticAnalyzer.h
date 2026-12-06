@@ -77,6 +77,9 @@ public:
     void visit(ArrayLiteralExpr& node) override;
     void visit(IndexExpr& node) override;
     void visit(IndexAssignExpr& node) override;
+    void visit(StructLiteralExpr& node) override;
+    void visit(MemberExpr& node) override;
+    void visit(MemberAssignExpr& node) override;
 
     void visit(BlockStmt& node) override;
     void visit(VarDeclStmt& node) override;
@@ -88,6 +91,7 @@ public:
     void visit(ContinueStmt& node) override;
     void visit(ReturnStmt& node) override;
 
+    void visit(StructDecl& node) override;
     void visit(FunctionDecl& node) override;
     void visit(Program& node) override;
 
@@ -100,9 +104,18 @@ private:
     void popScope();
     void registerBuiltins();
 
+    struct StructInfo {
+        std::string name;
+        std::vector<StructFieldDecl> fields;
+        std::unordered_map<std::string, size_t> fieldIndices;
+    };
+
+    std::shared_ptr<Type> resolveType(const std::shared_ptr<Type>& type, SourceLocation loc);
+
     DiagnosticEngine& m_diag;
     std::shared_ptr<Scope> m_currentScope;
     std::unordered_map<std::string, std::vector<FunctionSignature>> m_functions;
+    std::unordered_map<std::string, StructInfo> m_structs;
     const FunctionDecl* m_currentFunction{nullptr};
     int m_loopDepth{0};
 };
