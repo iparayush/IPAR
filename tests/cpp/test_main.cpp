@@ -165,6 +165,37 @@ void testInvalidSyntaxReportsError() {
     assertTrue(diag.hasErrors(), "Expected parser error on invalid syntax");
 }
 
+void testParserRecoveryAndForRangeSafety() {
+    // Missing semicolon must report E1001
+    {
+        std::string src = "fn main() {\n    let x = 10\n    println(x)\n}\n";
+        DiagnosticEngine diag(src, "missing_semi.ipar");
+        parseAndCheck(src, diag, true);
+        assertTrue(hasDiagCode(diag, "E1001"), "Expected E1001 for missing semicolon");
+    }
+    // Non-range in for loop must report E1004 and still construct a non-null RangeExpr
+    {
+        std::string src = "fn main() { for i in 10 { println(i); } }";
+        DiagnosticEngine diag(src, "bad_for.ipar");
+        Lexer lexer(src, "bad_for.ipar", diag);
+        Parser parser(lexer.tokenizeAll(), diag);
+        auto prog = parser.parseProgram();
+        assertTrue(hasDiagCode(diag, "E1004"), "Expected E1004 for non-range for header");
+        assertTrue(prog != nullptr && !prog->functions.empty(), "Expected program AST");
+        auto* forStmt = dynamic_cast<ForStmt*>(prog->functions[0]->body->statements[0].get());
+        assertTrue(forStmt != nullptr && forStmt->range != nullptr &&
+                       forStmt->range->start != nullptr && forStmt->range->end != nullptr,
+                   "ForStmt range must never be null");
+    }
+    // Deeply malformed syntax must terminate without infinite loop
+    {
+        std::string src = "fn foo( a b { let = ; return ) ] } 123";
+        DiagnosticEngine diag(src, "malformed.ipar");
+        parseAndCheck(src, diag, true);
+        assertTrue(diag.hasErrors(), "Expected errors for malformed input");
+    }
+}
+
 void testSemanticDiagnostics() {
     {
         std::ifstream f("tests/semantic/err_undefined_var.ipar");
@@ -405,6 +436,7 @@ int main() {
         {"Lexer: non-ASCII byte safety", testLexerNonAsciiBytesSafe},
         {"Parser/AST: operator precedence", testParserAndASTPrecedence},
         {"Parser: invalid syntax error", testInvalidSyntaxReportsError},
+        {"Parser: recovery, ForStmt range & semicolons", testParserRecoveryAndForRangeSafety},
         {"Semantic: error codes (E0012/E2010/E2014/E2021)", testSemanticDiagnostics},
         {"LLVM IR: module & float/string emission", testLLVMIRGenerationUnit},
         {"IR: alloca instructions hoisted to entry block", testAllocaHoistedToEntry},

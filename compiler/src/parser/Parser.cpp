@@ -6,10 +6,16 @@ Parser::Parser(std::vector<Token> tokens, DiagnosticEngine& diag)
     : m_tokens(std::move(tokens)), m_diag(diag) {}
 
 const Token& Parser::peek() const {
+    static const Token kEmptyEof{};
+    if (m_tokens.empty()) return kEmptyEof;
+    if (m_current >= m_tokens.size()) return m_tokens.back();
     return m_tokens[m_current];
 }
 
 const Token& Parser::previous() const {
+    static const Token kEmptyEof{};
+    if (m_tokens.empty()) return kEmptyEof;
+    if (m_current == 0) return m_tokens[0];
     return m_tokens[m_current - 1];
 }
 
@@ -138,12 +144,8 @@ std::unique_ptr<VarDeclStmt> Parser::parseVarDecl(bool isConst) {
                      "e.g. const " + name + " = <value>;");
     }
 
-    if (match(TokenType::Semicolon)) {
-        // consumed
-    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
-        // Semicolon is recommended, consume or warn
-        consume(TokenType::Semicolon, "Expected ';' after variable declaration");
-    }
+    consume(TokenType::Semicolon, "Expected ';' after variable declaration",
+            "add ';' at the end of the declaration");
 
     return std::make_unique<VarDeclStmt>(isConst, name, declaredType, std::move(initializer), loc);
 }
@@ -153,9 +155,13 @@ std::unique_ptr<BlockStmt> Parser::parseBlock() {
     auto block = std::make_unique<BlockStmt>(loc);
 
     while (!check(TokenType::RBrace) && !isAtEnd()) {
+        size_t before = m_current;
         auto stmt = parseStatement();
         if (stmt) {
             block->statements.push_back(std::move(stmt));
+        }
+        if (m_current == before && !isAtEnd()) {
+            synchronize();
         }
     }
 
@@ -201,11 +207,18 @@ std::unique_ptr<Stmt> Parser::parseForStatement() {
     consume(TokenType::KwIn, "Expected 'in' after iterator variable", "e.g. for " + iterName + " in 0..10");
 
     auto rangeExpr = parseRange();
-    RangeExpr* r = dynamic_cast<RangeExpr*>(rangeExpr.get());
-    if (!r) {
-        m_diag.error("E1004", "Expected range expression 'start..end' in for loop", loc, 1);
+    std::unique_ptr<RangeExpr> range;
+    if (dynamic_cast<RangeExpr*>(rangeExpr.get()) != nullptr) {
+        range.reset(static_cast<RangeExpr*>(rangeExpr.release()));
+    } else {
+        SourceLocation errLoc = rangeExpr ? rangeExpr->location : loc;
+        m_diag.error("E1004", "Expected range expression 'start..end' in for loop", errLoc, 1,
+                     "use 'for " + iterName + " in start..end { ... }'");
+        range = std::make_unique<RangeExpr>(
+            std::make_unique<IntLiteralExpr>(0, errLoc),
+            std::make_unique<IntLiteralExpr>(0, errLoc),
+            errLoc);
     }
-    std::unique_ptr<RangeExpr> range(static_cast<RangeExpr*>(rangeExpr.release()));
 
     consume(TokenType::LBrace, "Expected '{' after for loop header");
     auto body = parseBlock();
@@ -221,11 +234,8 @@ std::unique_ptr<Stmt> Parser::parseReturnStatement() {
         val = parseExpression();
     }
 
-    if (match(TokenType::Semicolon)) {
-        // consumed
-    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
-        consume(TokenType::Semicolon, "Expected ';' after return value");
-    }
+    consume(TokenType::Semicolon, "Expected ';' after return statement",
+            "add ';' at the end of the return statement");
 
     return std::make_unique<ReturnStmt>(std::move(val), loc);
 }
@@ -234,11 +244,8 @@ std::unique_ptr<Stmt> Parser::parseExpressionStatement() {
     SourceLocation loc = peek().location;
     auto expr = parseExpression();
 
-    if (match(TokenType::Semicolon)) {
-        // consumed
-    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
-        // allow semicolon or auto-terminated at block end
-    }
+    consume(TokenType::Semicolon, "Expected ';' after expression",
+            "add ';' at the end of the statement");
 
     return std::make_unique<ExprStmt>(std::move(expr), loc);
 }
