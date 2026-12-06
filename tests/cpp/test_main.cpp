@@ -279,6 +279,22 @@ void testSemanticDiagnostics() {
         assertTrue(oss.str().find("\033[") == std::string::npos, "Non-TTY Auto mode must disable ANSI colors");
         assertContains(oss.str(), "^^^^^^^", "Expected 7-caret span on \"hello\"");
     }
+    {
+        std::ifstream f("tests/semantic/err_break_outside_loop.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_break_outside_loop.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2024"), "Expected E2024 for break outside loop");
+    }
+    {
+        std::ifstream f("tests/semantic/err_continue_outside_loop.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_continue_outside_loop.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2025"), "Expected E2025 for continue outside loop");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -417,7 +433,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_return_paths.ipar", "10\n20\n"},
         {"tests/integration/test_exit.ipar", "before exit\n"},
         {"tests/integration/test_loop_alloca.ipar", "499500\n"},
-        {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"}
+        {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"},
+        {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

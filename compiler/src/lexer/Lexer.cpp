@@ -13,6 +13,8 @@ static const std::unordered_map<std::string, TokenType> kKeywords = {
     {"while", TokenType::KwWhile},
     {"for", TokenType::KwFor},
     {"in", TokenType::KwIn},
+    {"break", TokenType::KwBreak},
+    {"continue", TokenType::KwContinue},
     {"return", TokenType::KwReturn},
     {"true", TokenType::KwTrue},
     {"false", TokenType::KwFalse},

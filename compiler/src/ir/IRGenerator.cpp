@@ -46,9 +46,14 @@ std::string IRGenerator::newLabel(const std::string& prefix) {
 }
 
 void IRGenerator::emit(std::unique_ptr<IRInstruction> inst) {
-    if (m_currentBlock) {
-        m_currentBlock->instructions.push_back(std::move(inst));
+    if (!m_currentBlock) return;
+    if (!m_currentBlock->instructions.empty()) {
+        IROpcode lastOp = m_currentBlock->instructions.back()->opcode;
+        if (lastOp == IROpcode::Br || lastOp == IROpcode::CondBr || lastOp == IROpcode::Ret) {
+            return;
+        }
     }
+    m_currentBlock->instructions.push_back(std::move(inst));
 }
 
 void IRGenerator::emitAlloca(const std::string& regName, IRType type) {
@@ -489,9 +494,11 @@ void IRGenerator::visit(WhileStmt& node) {
     // Body Block
     auto bodyBlock = m_currentFunction->getOrCreateBlock(bodyLbl);
     setBlock(bodyBlock);
+    m_loopStack.push_back({condLbl, endLbl});
     if (node.body) {
         node.body->accept(*this);
     }
+    m_loopStack.pop_back();
     auto brLoop = std::make_unique<IRInstruction>();
     brLoop->opcode = IROpcode::Br;
     brLoop->operands = {IROperand::makeLabel(condLbl)};
@@ -537,6 +544,7 @@ void IRGenerator::visit(ForStmt& node) {
 
     std::string condLbl = newLabel("L_for_cond");
     std::string bodyLbl = newLabel("L_for_body");
+    std::string stepLbl = newLabel("L_for_step");
     std::string endLbl = newLabel("L_for_end");
 
     auto brCond = std::make_unique<IRInstruction>();
@@ -580,11 +588,22 @@ void IRGenerator::visit(ForStmt& node) {
     // Body block
     auto bodyBlock = m_currentFunction->getOrCreateBlock(bodyLbl);
     setBlock(bodyBlock);
+    m_loopStack.push_back({stepLbl, endLbl});
     if (node.body) {
         for (auto& s : node.body->statements) {
             s->accept(*this);
         }
     }
+    m_loopStack.pop_back();
+
+    auto brToStep = std::make_unique<IRInstruction>();
+    brToStep->opcode = IROpcode::Br;
+    brToStep->operands = {IROperand::makeLabel(stepLbl)};
+    emit(std::move(brToStep));
+
+    // Step block (target for 'continue' in for loops)
+    auto stepBlock = m_currentFunction->getOrCreateBlock(stepLbl);
+    setBlock(stepBlock);
 
     // Increment
     std::string currentValBeforeInc = newReg();
@@ -619,6 +638,26 @@ void IRGenerator::visit(ForStmt& node) {
     setBlock(endBlock);
 
     popEnv();
+}
+
+void IRGenerator::visit(BreakStmt& node) {
+    (void)node;
+    if (!m_loopStack.empty()) {
+        auto br = std::make_unique<IRInstruction>();
+        br->opcode = IROpcode::Br;
+        br->operands = {IROperand::makeLabel(m_loopStack.back().breakLabel)};
+        emit(std::move(br));
+    }
+}
+
+void IRGenerator::visit(ContinueStmt& node) {
+    (void)node;
+    if (!m_loopStack.empty()) {
+        auto br = std::make_unique<IRInstruction>();
+        br->opcode = IROpcode::Br;
+        br->operands = {IROperand::makeLabel(m_loopStack.back().continueLabel)};
+        emit(std::move(br));
+    }
 }
 
 void IRGenerator::visit(ReturnStmt& node) {

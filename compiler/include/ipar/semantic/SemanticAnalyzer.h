@@ -80,6 +80,8 @@ public:
     void visit(IfStmt& node) override;
     void visit(WhileStmt& node) override;
     void visit(ForStmt& node) override;
+    void visit(BreakStmt& node) override;
+    void visit(ContinueStmt& node) override;
     void visit(ReturnStmt& node) override;
 
     void visit(FunctionDecl& node) override;
@@ -98,6 +100,7 @@ private:
     std::shared_ptr<Scope> m_currentScope;
     std::unordered_map<std::string, std::vector<FunctionSignature>> m_functions;
     const FunctionDecl* m_currentFunction{nullptr};
+    int m_loopDepth{0};
 };
 
 } // namespace ipar

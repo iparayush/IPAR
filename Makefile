@@ -1,6 +1,6 @@
 CXX = clang++
 CC = clang
-CXXFLAGS = -std=c++20 -O2 -Wall -Wextra -Icompiler/include -Iruntime/include
+CXXFLAGS = -std=c++20 -O2 -Wall -Wextra -MMD -MP -Icompiler/include -Iruntime/include
 CFLAGS = -O2 -Wall -Iruntime/include
 
 COMPILER_CORE_SRCS = \
@@ -22,6 +22,7 @@ COMPILER_CORE_SRCS = \
 	compiler/src/driver/Driver.cpp
 
 COMPILER_CORE_OBJS = $(COMPILER_CORE_SRCS:.cpp=.o)
+DEPS = $(COMPILER_CORE_SRCS:.cpp=.d) compiler/src/main.d tests/cpp/test_main.d
 
 RUNTIME_SRCS = runtime/src/runtime.c
 RUNTIME_OBJS = runtime/src/runtime.o
@@ -58,9 +59,11 @@ test: $(BIN) $(RUNTIME_LIB) $(TEST_BIN)
 	@./$(TEST_BIN)
 
 clean:
-	rm -rf $(COMPILER_CORE_OBJS) compiler/src/main.o tests/cpp/test_main.o $(RUNTIME_OBJS) $(RUNTIME_LIB) bin/
+	rm -rf $(COMPILER_CORE_OBJS) $(DEPS) compiler/src/main.o tests/cpp/test_main.o $(RUNTIME_OBJS) $(RUNTIME_LIB) bin/
 	rm -rf tests/*/*.o tests/*/*_bin /tmp/ipar_*
 	@echo "[clean] Cleaned all build artifacts."
+
+-include $(DEPS)
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin

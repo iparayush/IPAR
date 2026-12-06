@@ -83,12 +83,30 @@ void ARM64AsmEmitter::emit(std::ostream& os) const {
                     os << "    ret\n";
                     break;
                 case ARM64Opcode::LdrOffset:
-                    os << "    ldr " << arm64RegName(inst.rd) << ", [" << arm64RegName(inst.rn)
-                       << ", #" << inst.imm << "]\n";
+                    if (inst.imm >= -256 && inst.imm <= 255) {
+                        os << "    ldr " << arm64RegName(inst.rd) << ", [" << arm64RegName(inst.rn)
+                           << ", #" << inst.imm << "]\n";
+                    } else if (inst.imm < 0 && -inst.imm <= 4095) {
+                        os << "    sub x16, " << arm64RegName(inst.rn) << ", #" << (-inst.imm) << "\n";
+                        os << "    ldr " << arm64RegName(inst.rd) << ", [x16]\n";
+                    } else {
+                        os << "    mov x16, #" << inst.imm << "\n";
+                        os << "    add x16, " << arm64RegName(inst.rn) << ", x16\n";
+                        os << "    ldr " << arm64RegName(inst.rd) << ", [x16]\n";
+                    }
                     break;
                 case ARM64Opcode::StrOffset:
-                    os << "    str " << arm64RegName(inst.rd) << ", [" << arm64RegName(inst.rn)
-                       << ", #" << inst.imm << "]\n";
+                    if (inst.imm >= -256 && inst.imm <= 255) {
+                        os << "    str " << arm64RegName(inst.rd) << ", [" << arm64RegName(inst.rn)
+                           << ", #" << inst.imm << "]\n";
+                    } else if (inst.imm < 0 && -inst.imm <= 4095) {
+                        os << "    sub x16, " << arm64RegName(inst.rn) << ", #" << (-inst.imm) << "\n";
+                        os << "    str " << arm64RegName(inst.rd) << ", [x16]\n";
+                    } else {
+                        os << "    mov x16, #" << inst.imm << "\n";
+                        os << "    add x16, " << arm64RegName(inst.rn) << ", x16\n";
+                        os << "    str " << arm64RegName(inst.rd) << ", [x16]\n";
+                    }
                     break;
                 case ARM64Opcode::Adrp:
                     os << "    adrp " << arm64RegName(inst.rd) << ", " << inst.symbol << "@PAGE\n";

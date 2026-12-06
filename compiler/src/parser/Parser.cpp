@@ -69,6 +69,8 @@ void Parser::synchronize() {
             case TokenType::KwIf:
             case TokenType::KwWhile:
             case TokenType::KwFor:
+            case TokenType::KwBreak:
+            case TokenType::KwContinue:
             case TokenType::KwReturn:
                 return;
             default:
@@ -265,6 +267,16 @@ std::unique_ptr<Stmt> Parser::parseStatement() {
     }
     if (match(TokenType::KwFor)) {
         return parseForStatement();
+    }
+    if (match(TokenType::KwBreak)) {
+        SourceLocation loc = previous().location;
+        consume(TokenType::Semicolon, "Expected ';' after 'break'", "add ';' after break");
+        return std::make_unique<BreakStmt>(loc);
+    }
+    if (match(TokenType::KwContinue)) {
+        SourceLocation loc = previous().location;
+        consume(TokenType::Semicolon, "Expected ';' after 'continue'", "add ';' after continue");
+        return std::make_unique<ContinueStmt>(loc);
     }
     if (match(TokenType::KwReturn)) {
         return parseReturnStatement();

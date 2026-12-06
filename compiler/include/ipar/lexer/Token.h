@@ -21,6 +21,8 @@ enum class TokenType {
     KwWhile,
     KwFor,
     KwIn,
+    KwBreak,
+    KwContinue,
     KwReturn,
     KwTrue,
     KwFalse,

@@ -32,6 +32,8 @@ public:
     void visit(IfStmt& node) override;
     void visit(WhileStmt& node) override;
     void visit(ForStmt& node) override;
+    void visit(BreakStmt& node) override;
+    void visit(ContinueStmt& node) override;
     void visit(ReturnStmt& node) override;
 
     void visit(FunctionDecl& node) override;
@@ -69,6 +71,12 @@ private:
     // Evaluated expression result operand
     IROperand m_lastValue;
     std::vector<VarDeclStmt*> m_pendingGlobalInits;
+
+    struct LoopTarget {
+        std::string continueLabel;
+        std::string breakLabel;
+    };
+    std::vector<LoopTarget> m_loopStack;
 };
 
 } // namespace ipar

@@ -113,6 +113,12 @@ def test_integration_short_circuit():
     if rc != 0 or out != expected:
         raise RuntimeError(f"Expected '{expected}', got '{out}'")
 
+def test_integration_break_continue():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_break_continue.ipar")
+    expected = "16\n12\n6\n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
 def main():
     print(f"\n{BOLD}Running IPAR Compiler Test Suite{RESET}\n")
 
@@ -139,6 +145,7 @@ def main():
     run_test("strings.ipar -> String Concat & Equality", test_integration_strings)
     run_test("exit.ipar -> ipar_exit Builtin", test_integration_exit)
     run_test("short_circuit.ipar -> && and || Short-Circuit", test_integration_short_circuit)
+    run_test("break_continue.ipar -> Loop break/continue", test_integration_break_continue)
 
     print(f"\n{BOLD}--------------------------------------------------{RESET}")
     print(f"Total Tests: {passed + failed} | {GREEN}Passed: {passed}{RESET} | {RED}Failed: {failed}{RESET}")

@@ -3,6 +3,7 @@ bin/
 build/
 dist/
 *.o
+*.d
 *.a
 *.s
 *.dSYM/

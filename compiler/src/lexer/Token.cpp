@@ -14,6 +14,8 @@ std::string_view tokenTypeToString(TokenType type) {
         case TokenType::KwWhile: return "while";
         case TokenType::KwFor: return "for";
         case TokenType::KwIn: return "in";
+        case TokenType::KwBreak: return "break";
+        case TokenType::KwContinue: return "continue";
         case TokenType::KwReturn: return "return";
         case TokenType::KwTrue: return "true";
         case TokenType::KwFalse: return "false";

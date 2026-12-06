@@ -390,7 +390,9 @@ void SemanticAnalyzer::visit(WhileStmt& node) {
     }
 
     if (node.body) {
+        m_loopDepth++;
         node.body->accept(*this);
+        m_loopDepth--;
     }
 }
 
@@ -405,12 +407,28 @@ void SemanticAnalyzer::visit(ForStmt& node) {
     m_currentScope->defineVariable(iterSym);
 
     if (node.body) {
+        m_loopDepth++;
         // Visit body statements without an extra nested scope
         for (auto& s : node.body->statements) {
             s->accept(*this);
         }
+        m_loopDepth--;
     }
     popScope();
+}
+
+void SemanticAnalyzer::visit(BreakStmt& node) {
+    if (m_loopDepth <= 0) {
+        m_diag.error("E2024", "'break' statement outside of loop", node.location, 5,
+                     "'break' can only be used inside a 'while' or 'for' loop");
+    }
+}
+
+void SemanticAnalyzer::visit(ContinueStmt& node) {
+    if (m_loopDepth <= 0) {
+        m_diag.error("E2025", "'continue' statement outside of loop", node.location, 8,
+                     "'continue' can only be used inside a 'while' or 'for' loop");
+    }
 }
 
 void SemanticAnalyzer::visit(ReturnStmt& node) {
@@ -440,6 +458,8 @@ void SemanticAnalyzer::visit(ReturnStmt& node) {
 
 void SemanticAnalyzer::visit(FunctionDecl& node) {
     m_currentFunction = &node;
+    int prevLoopDepth = m_loopDepth;
+    m_loopDepth = 0;
     pushScope();
 
     for (const auto& param : node.params) {
@@ -483,6 +503,7 @@ void SemanticAnalyzer::visit(FunctionDecl& node) {
     }
 
     popScope();
+    m_loopDepth = prevLoopDepth;
     m_currentFunction = nullptr;
 }
 
