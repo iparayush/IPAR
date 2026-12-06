@@ -1,0 +1,5 @@
+import "does_not_exist.ipar";
+
+fn main() {
+    println("hi");
+}

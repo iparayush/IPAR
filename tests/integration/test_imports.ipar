@@ -1,0 +1,9 @@
+import "helpers/geom.ipar";
+import "helpers/scale.ipar";
+
+fn main() {
+    let v = make_scaled_vec(3, 4);
+    println(v.x);
+    println(v.y);
+    println(scale_val(10));
+}

@@ -30,8 +30,29 @@ bool DiagnosticEngine::shouldUseColor(std::ostream& os) const {
     return false;
 }
 
-std::string DiagnosticEngine::getLine(size_t lineNum) const {
-    if (m_sourceText.empty() || lineNum == 0) return "";
+void DiagnosticEngine::registerSourceFile(const std::string& filename, const std::string& sourceText) {
+    if (filename.empty()) return;
+    std::vector<std::string> lines;
+    std::istringstream ss(sourceText);
+    std::string line;
+    while (std::getline(ss, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        lines.push_back(std::move(line));
+    }
+    m_fileLinesCache[filename] = std::move(lines);
+}
+
+std::string DiagnosticEngine::getLine(const std::string& filename, size_t lineNum) const {
+    if (lineNum == 0) return "";
+    if (!filename.empty() && filename != m_filename) {
+        auto it = m_fileLinesCache.find(filename);
+        if (it != m_fileLinesCache.end() && lineNum <= it->second.size()) {
+            return it->second[lineNum - 1];
+        }
+    }
+    if (m_sourceText.empty()) return "";
     if (!m_linesCached) {
         m_linesCache.clear();
         std::istringstream ss(m_sourceText);
@@ -86,7 +107,7 @@ void DiagnosticEngine::printAll(std::ostream& os) const {
         os << "  " << blueBold << "-->" << resetCode << " " << file << ":"
            << diag.location.line << ":" << diag.location.col << "\n";
 
-        std::string sourceLine = getLine(diag.location.line);
+        std::string sourceLine = getLine(file, diag.location.line);
         if (!sourceLine.empty()) {
             std::string lineNumStr = std::to_string(diag.location.line);
             std::string pad(lineNumStr.size(), ' ');

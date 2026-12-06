@@ -7,6 +7,7 @@ namespace ipar {
 static const std::unordered_map<std::string, TokenType> kKeywords = {
     {"fn", TokenType::KwFn},
     {"struct", TokenType::KwStruct},
+    {"import", TokenType::KwImport},
     {"let", TokenType::KwLet},
     {"const", TokenType::KwConst},
     {"if", TokenType::KwIf},

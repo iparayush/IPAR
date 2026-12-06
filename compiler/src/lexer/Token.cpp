@@ -8,6 +8,7 @@ std::string_view tokenTypeToString(TokenType type) {
         case TokenType::Unknown: return "UNKNOWN";
         case TokenType::KwFn: return "fn";
         case TokenType::KwStruct: return "struct";
+        case TokenType::KwImport: return "import";
         case TokenType::KwLet: return "let";
         case TokenType::KwConst: return "const";
         case TokenType::KwIf: return "if";

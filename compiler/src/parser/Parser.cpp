@@ -72,6 +72,7 @@ void Parser::synchronize() {
         switch (peek().type) {
             case TokenType::KwFn:
             case TokenType::KwStruct:
+            case TokenType::KwImport:
             case TokenType::KwLet:
             case TokenType::KwConst:
             case TokenType::KwIf:
@@ -353,6 +354,15 @@ std::unique_ptr<Program> Parser::parseProgram() {
             auto fn = parseFunction();
             if (fn) {
                 prog->functions.push_back(std::move(fn));
+            }
+        } else if (match(TokenType::KwImport)) {
+            SourceLocation loc = previous().location;
+            const Token& pathTok = consume(TokenType::StringLiteral, "Expected string literal path after 'import'",
+                                           "e.g. import \"utils.ipar\";");
+            consume(TokenType::Semicolon, "Expected ';' after import statement",
+                    "add ';' at the end of import");
+            if (pathTok.type == TokenType::StringLiteral) {
+                prog->imports.push_back({pathTok.stringValue, loc});
             }
         } else if (match(TokenType::KwStruct)) {
             auto st = parseStruct();

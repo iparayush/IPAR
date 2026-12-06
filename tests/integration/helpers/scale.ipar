@@ -1,0 +1,5 @@
+const FACTOR = 2;
+
+fn scale_val(x: int) -> int {
+    return x * FACTOR;
+}

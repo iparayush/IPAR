@@ -1,0 +1,5 @@
+import "err_import_cycle.ipar";
+
+fn b() -> int {
+    return 2;
+}

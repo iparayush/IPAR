@@ -1,0 +1,9 @@
+import "err_import_cycle_b.ipar";
+
+fn a() -> int {
+    return 1;
+}
+
+fn main() {
+    println(a());
+}

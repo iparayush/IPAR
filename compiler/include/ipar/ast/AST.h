@@ -360,7 +360,13 @@ struct StructDecl : public ASTNode {
     void accept(ASTVisitor& visitor) override;
 };
 
+struct ImportDecl {
+    std::string path;
+    SourceLocation location;
+};
+
 struct Program : public ASTNode {
+    std::vector<ImportDecl> imports;
     std::vector<std::unique_ptr<StructDecl>> structs;
     std::vector<std::unique_ptr<FunctionDecl>> functions;
     std::vector<std::unique_ptr<VarDeclStmt>> globals;

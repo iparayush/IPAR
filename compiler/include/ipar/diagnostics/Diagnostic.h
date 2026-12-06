@@ -2,6 +2,7 @@
 
 #include "ipar/diagnostics/SourceLocation.h"
 #include <string>
+#include <unordered_map>
 #include <vector>
 #include <iostream>
 
@@ -39,7 +40,10 @@ public:
         m_filename = std::move(filename);
         m_linesCache.clear();
         m_linesCached = false;
+        registerSourceFile(m_filename, m_sourceText);
     }
+
+    void registerSourceFile(const std::string& filename, const std::string& sourceText);
 
     void setColorMode(ColorMode mode) { m_colorMode = mode; }
     ColorMode getColorMode() const { return m_colorMode; }
@@ -85,7 +89,7 @@ public:
     void printAll(std::ostream& os = std::cerr) const;
 
 private:
-    std::string getLine(size_t lineNum) const;
+    std::string getLine(const std::string& filename, size_t lineNum) const;
     bool shouldUseColor(std::ostream& os) const;
 
     std::string m_sourceText;
@@ -95,6 +99,7 @@ private:
     ColorMode m_colorMode{ColorMode::Auto};
     mutable std::vector<std::string> m_linesCache;
     mutable bool m_linesCached{false};
+    std::unordered_map<std::string, std::vector<std::string>> m_fileLinesCache;
 };
 
 } // namespace ipar

@@ -18,6 +18,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <unordered_set>
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -59,6 +60,160 @@ std::string executableExtension() {
 #else
     return "";
 #endif
+}
+
+fs::path findStdlibDir() {
+    std::vector<fs::path> candidates;
+#if defined(__APPLE__)
+    char exeBuf[1024];
+    uint32_t bufSize = sizeof(exeBuf);
+    if (_NSGetExecutablePath(exeBuf, &bufSize) == 0) {
+        fs::path exeDir = fs::path(exeBuf).parent_path();
+        candidates.push_back(exeDir / "../stdlib");
+        candidates.push_back(exeDir / "../share/ipar/stdlib");
+    }
+#elif !defined(_WIN32)
+    std::error_code ec;
+    fs::path exeSelf = fs::read_symlink("/proc/self/exe", ec);
+    if (!ec) {
+        fs::path exeDir = exeSelf.parent_path();
+        candidates.push_back(exeDir / "../stdlib");
+        candidates.push_back(exeDir / "../share/ipar/stdlib");
+    }
+#endif
+    const char* home = std::getenv("HOME");
+    if (home) {
+        candidates.push_back(fs::path(home) / ".local/share/ipar/stdlib");
+    }
+    candidates.push_back("stdlib");
+    for (const auto& c : candidates) {
+        std::error_code ec;
+        if (fs::exists(c, ec) && fs::is_directory(c, ec)) {
+            return c;
+        }
+    }
+    return {};
+}
+
+bool resolveImportFile(const fs::path& importerPath, const std::string& importStr, fs::path& resolved) {
+    std::error_code ec;
+    fs::path impPath(importStr);
+    std::vector<fs::path> candidates;
+    if (impPath.is_absolute()) {
+        candidates.push_back(impPath);
+    } else {
+        if (!importerPath.empty()) {
+            candidates.push_back(importerPath.parent_path() / impPath);
+        }
+        candidates.push_back(impPath);
+        fs::path stdlibDir = findStdlibDir();
+        if (!stdlibDir.empty()) {
+            if (importStr.rfind("stdlib/", 0) == 0) {
+                candidates.push_back(stdlibDir / importStr.substr(7));
+            } else {
+                candidates.push_back(stdlibDir / impPath);
+            }
+        }
+    }
+    for (const auto& c : candidates) {
+        if (fs::exists(c, ec) && fs::is_regular_file(c, ec)) {
+            resolved = c;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool loadModuleRecursive(const fs::path& filePath,
+                         bool isRoot,
+                         Program& merged,
+                         DiagnosticEngine& rootDiag,
+                         ColorMode colorMode,
+                         std::unordered_set<std::string>& visiting,
+                         std::unordered_set<std::string>& visited) {
+    std::error_code ec;
+    fs::path canonPath = fs::weakly_canonical(filePath, ec);
+    std::string canon = ec ? filePath.lexically_normal().string() : canonPath.string();
+
+    if (visited.count(canon)) {
+        return true;
+    }
+
+    std::ifstream file(filePath);
+    if (!file.is_open()) {
+        return false;
+    }
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    std::string source = buffer.str();
+    file.close();
+
+    std::string displayPath = filePath.string();
+    rootDiag.registerSourceFile(displayPath, source);
+    if (isRoot) {
+        rootDiag.setSource(source, displayPath);
+    }
+
+    DiagnosticEngine localDiag(source, displayPath);
+    localDiag.setColorMode(colorMode);
+
+    Lexer lexer(source, displayPath, localDiag);
+    auto tokens = lexer.tokenizeAll();
+    if (localDiag.hasErrors()) {
+        localDiag.printAll();
+        return false;
+    }
+
+    Parser parser(std::move(tokens), localDiag);
+    auto subProg = parser.parseProgram();
+    if (localDiag.hasErrors() || !subProg) {
+        localDiag.printAll();
+        return false;
+    }
+
+    visiting.insert(canon);
+
+    for (const auto& imp : subProg->imports) {
+        fs::path targetPath;
+        if (!resolveImportFile(filePath, imp.path, targetPath)) {
+            localDiag.error("E1009", "Could not find imported file '" + imp.path + "'",
+                            imp.location, imp.path.size() + 2,
+                            "check the relative path or stdlib/ directory");
+            localDiag.printAll();
+            visiting.erase(canon);
+            return false;
+        }
+
+        fs::path targetCanonPath = fs::weakly_canonical(targetPath, ec);
+        std::string targetCanon = ec ? targetPath.lexically_normal().string() : targetCanonPath.string();
+        if (visiting.count(targetCanon)) {
+            localDiag.error("E1008", "Circular import detected for '" + imp.path + "'",
+                            imp.location, imp.path.size() + 2,
+                            "remove the cyclic import dependency");
+            localDiag.printAll();
+            visiting.erase(canon);
+            return false;
+        }
+
+        if (!loadModuleRecursive(targetPath, false, merged, rootDiag, colorMode, visiting, visited)) {
+            visiting.erase(canon);
+            return false;
+        }
+    }
+
+    visiting.erase(canon);
+    visited.insert(canon);
+
+    for (auto& st : subProg->structs) {
+        merged.structs.push_back(std::move(st));
+    }
+    for (auto& g : subProg->globals) {
+        merged.globals.push_back(std::move(g));
+    }
+    for (auto& fn : subProg->functions) {
+        merged.functions.push_back(std::move(fn));
+    }
+    return true;
 }
 
 } // namespace
@@ -399,33 +554,22 @@ int Driver::run(int argc, char* argv[]) {
         return 1;
     }
 
-    std::ifstream file(opts.inputFile);
-    if (!file.is_open()) {
-        std::cerr << "\033[1;31merror:\033[0m Could not open input file: " << opts.inputFile << "\n";
-        return 1;
+    {
+        std::ifstream file(opts.inputFile);
+        if (!file.is_open()) {
+            std::cerr << "\033[1;31merror:\033[0m Could not open input file: " << opts.inputFile << "\n";
+            return 1;
+        }
     }
 
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    std::string source = buffer.str();
-    file.close();
-
-    DiagnosticEngine diag(source, opts.inputFile);
+    DiagnosticEngine diag("", opts.inputFile);
     diag.setColorMode(opts.colorMode);
 
-    // 1. Lexing
-    Lexer lexer(source, opts.inputFile, diag);
-    auto tokens = lexer.tokenizeAll();
-    if (diag.hasErrors()) {
-        diag.printAll();
-        return 1;
-    }
-
-    // 2. Parsing
-    Parser parser(std::move(tokens), diag);
-    auto program = parser.parseProgram();
-    if (diag.hasErrors() || !program) {
-        diag.printAll();
+    // 1. Lexing, Parsing & Recursive Import Resolution
+    auto program = std::make_unique<Program>();
+    std::unordered_set<std::string> visiting;
+    std::unordered_set<std::string> visited;
+    if (!loadModuleRecursive(fs::path(opts.inputFile), true, *program, diag, opts.colorMode, visiting, visited)) {
         return 1;
     }
 

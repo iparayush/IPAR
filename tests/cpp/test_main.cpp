@@ -440,6 +440,14 @@ void testCLIMetaCommands() {
     assertContains(noColor.output, "^^^^^^^", "accurate 7-caret highlight for \"hello\"");
     assertTrue(noColor.output.find("\033[") == std::string::npos,
                "Expected no ANSI escape codes when --color=never is passed");
+
+    auto cycRes = runShell("./bin/iparc check --color=never tests/semantic/err_import_cycle.ipar");
+    assertTrue(cycRes.exitCode != 0, "Expected non-zero exit for circular import");
+    assertContains(cycRes.output, "E1008", "circular import diagnostic E1008");
+
+    auto missRes = runShell("./bin/iparc check --color=never tests/semantic/err_import_missing.ipar");
+    assertTrue(missRes.exitCode != 0, "Expected non-zero exit for missing import");
+    assertContains(missRes.output, "E1009", "missing import diagnostic E1009");
 }
 
 void testBuildAndRunShowHello() {
@@ -527,7 +535,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"},
         {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"},
         {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"},
-        {"tests/integration/test_panic.ipar", "assert passed\n"}
+        {"tests/integration/test_panic.ipar", "assert passed\n"},
+        {"tests/integration/test_imports.ipar", "6\n8\n20\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

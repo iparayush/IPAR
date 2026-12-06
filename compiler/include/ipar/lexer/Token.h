@@ -15,6 +15,7 @@ enum class TokenType {
     // Keywords
     KwFn,
     KwStruct,
+    KwImport,
     KwLet,
     KwConst,
     KwIf,

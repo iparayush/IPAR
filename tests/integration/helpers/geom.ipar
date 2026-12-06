@@ -1,0 +1,10 @@
+import "scale.ipar";
+
+struct Vec2 {
+    x: int,
+    y: int,
+}
+
+fn make_scaled_vec(a: int, b: int) -> Vec2 {
+    return Vec2 { x: scale_val(a), y: scale_val(b) };
+}
