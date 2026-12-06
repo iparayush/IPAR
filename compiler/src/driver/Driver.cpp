@@ -284,23 +284,46 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
 
     for (int i = fileArgIndex; i < argc; ++i) {
         std::string arg = argv[i];
-        if ((arg == "-o" || arg == "--output") && i + 1 < argc) {
+        if (arg == "-o" || arg == "--output") {
+            if (i + 1 >= argc) {
+                opts.hasCliError = true;
+                opts.cliError = "Missing output file path after '" + arg + "'";
+                return opts;
+            }
             opts.outputFile = argv[++i];
-        } else if (arg == "--target" && i + 1 < argc) {
+        } else if (arg == "--target") {
+            if (i + 1 >= argc) {
+                opts.hasCliError = true;
+                opts.cliError = "Missing target triple after '--target'";
+                return opts;
+            }
             opts.target = argv[++i];
-        } else if (arg == "--backend" && i + 1 < argc) {
+        } else if (arg == "--backend") {
+            if (i + 1 >= argc) {
+                opts.hasCliError = true;
+                opts.cliError = "Missing backend name after '--backend' (expected 'llvm' or 'arm64')";
+                return opts;
+            }
             std::string b = argv[++i];
             if (b == "arm64") {
                 opts.backend = BackendKind::ARM64;
-            } else {
+            } else if (b == "llvm") {
                 opts.backend = BackendKind::LLVM;
+            } else {
+                opts.hasCliError = true;
+                opts.cliError = "Unknown backend '" + b + "' (expected 'llvm' or 'arm64')";
+                return opts;
             }
         } else if (arg.rfind("--backend=", 0) == 0) {
             std::string b = arg.substr(10);
             if (b == "arm64") {
                 opts.backend = BackendKind::ARM64;
-            } else {
+            } else if (b == "llvm") {
                 opts.backend = BackendKind::LLVM;
+            } else {
+                opts.hasCliError = true;
+                opts.cliError = "Unknown backend '" + b + "' (expected 'llvm' or 'arm64')";
+                return opts;
             }
         } else if (arg == "--emit-ir") {
             opts.command = DriverCommand::EmitIR;
@@ -324,7 +347,11 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
         } else if (arg == "-v" || arg == "--version") {
             opts.command = DriverCommand::Version;
             return opts;
-        } else if (arg.rfind("-", 0) != 0) {
+        } else if (arg.rfind("-", 0) == 0) {
+            opts.hasCliError = true;
+            opts.cliError = "Unknown option '" + arg + "'";
+            return opts;
+        } else {
             opts.inputFile = arg;
         }
     }
@@ -334,6 +361,12 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
 
 int Driver::run(int argc, char* argv[]) {
     DriverOptions opts = parseArgs(argc, argv);
+
+    if (opts.hasCliError) {
+        std::cerr << "\033[1;31merror:\033[0m " << opts.cliError << "\n"
+                  << "Run 'iparc help' for usage.\n";
+        return 1;
+    }
 
     if (opts.command == DriverCommand::Help) {
         printHelp();

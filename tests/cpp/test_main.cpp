@@ -312,6 +312,14 @@ void testCLIMetaCommands() {
     assertTrue(doc.exitCode == 0, "iparc doctor failed:\n" + doc.output);
     assertContains(doc.output, "[OK]   clang:", "doctor confirms clang");
     assertContains(doc.output, "[OK]   runtime:", "doctor confirms runtime");
+
+    auto badFlag = runShell("./bin/iparc build --not-a-real-flag examples/hello.ipar");
+    assertTrue(badFlag.exitCode != 0, "Expected non-zero exit for unknown flag");
+    assertContains(badFlag.output, "Unknown option", "unknown flag diagnostic");
+
+    auto badBackend = runShell("./bin/iparc build --backend=wasm examples/hello.ipar");
+    assertTrue(badBackend.exitCode != 0, "Expected non-zero exit for unknown backend");
+    assertContains(badBackend.output, "Unknown backend", "unknown backend diagnostic");
 }
 
 void testBuildAndRunShowHello() {

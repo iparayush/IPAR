@@ -32,6 +32,8 @@ struct DriverOptions {
     bool isDebug{false};
     bool isRelease{true};
     bool isVerbose{false};
+    bool hasCliError{false};
+    std::string cliError;
     std::string runtimeLibPath;
 };
 
