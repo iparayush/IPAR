@@ -86,17 +86,35 @@ int64_t ipar_str_eq(const char* a, const char* b) {
     return strcmp(a, b) == 0 ? 1 : 0;
 }
 
-static char s_input_buffer[4096];
-
 const char* ipar_input(void) {
-    if (fgets(s_input_buffer, sizeof(s_input_buffer), stdin)) {
-        size_t len = strlen(s_input_buffer);
-        if (len > 0 && s_input_buffer[len - 1] == '\n') {
-            s_input_buffer[len - 1] = '\0';
-        }
-        return s_input_buffer;
+    size_t cap = 128;
+    size_t len = 0;
+    char* buf = (char*)malloc(cap);
+    if (!buf) {
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_input\n");
+        exit(1);
     }
-    return "";
+
+    int ch = 0;
+    while ((ch = fgetc(stdin)) != EOF && ch != '\n') {
+        if (len + 2 >= cap) {
+            cap *= 2;
+            char* next = (char*)realloc(buf, cap);
+            if (!next) {
+                free(buf);
+                fprintf(stderr, "ipar runtime error: out of memory in ipar_input\n");
+                exit(1);
+            }
+            buf = next;
+        }
+        buf[len++] = (char)ch;
+    }
+
+    if (len > 0 && buf[len - 1] == '\r') {
+        len--;
+    }
+    buf[len] = '\0';
+    return buf;
 }
 
 void ipar_exit(int32_t code) {

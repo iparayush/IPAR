@@ -1,0 +1,7 @@
+fn main() {
+    let first = input();
+    let second = input();
+    println(first);
+    println(second);
+    println(first + ":" + second);
+}

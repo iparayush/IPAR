@@ -370,6 +370,22 @@ void testExecvpHandlesSpacesAndMetacharacters() {
                "Unexpected execution output: " + execRes.output);
 }
 
+void testHeapAllocatedInputPreservesMultipleLines() {
+    fs::path tmpBin = fs::temp_directory_path() / ("ipar_input_bin_" + std::to_string(ipar_test_pid()));
+    for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
+        auto buildRes = runShell("./bin/iparc build --backend=" + backend +
+                                 " tests/integration/test_input.ipar -o \"" + tmpBin.string() + "\"");
+        assertTrue(buildRes.exitCode == 0, "Build failed for test_input.ipar (" + backend + "):\n" + buildRes.output);
+
+        auto execRes = runShell("printf 'alice\\nbob\\n' | \"" + tmpBin.string() + "\"");
+        std::error_code ec;
+        fs::remove(tmpBin, ec);
+        assertTrue(execRes.exitCode == 0, "Execution failed for test_input.ipar (" + backend + ")");
+        assertTrue(execRes.output == "alice\nbob\nalice:bob\n",
+                   "Expected independent heap input strings (" + backend + "), got:\n" + execRes.output);
+    }
+}
+
 void testIntegrationProgramsBothBackends() {
     struct Case {
         std::string file;
@@ -477,6 +493,7 @@ int main() {
         {"CLI: --version, --help, doctor", testCLIMetaCommands},
         {"E2E: build & run Show(\"Hello, World!\")", testBuildAndRunShowHello},
         {"E2E: execvp safety with spaces & metacharacters", testExecvpHandlesSpacesAndMetacharacters},
+        {"E2E: heap-allocated input() across multiple calls", testHeapAllocatedInputPreservesMultipleLines},
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
         {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution}
     };
