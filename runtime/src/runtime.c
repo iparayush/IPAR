@@ -65,6 +65,27 @@ void println_newline(void) {
     fflush(stdout);
 }
 
+const char* ipar_str_concat(const char* a, const char* b) {
+    if (!a) a = "";
+    if (!b) b = "";
+    size_t la = strlen(a);
+    size_t lb = strlen(b);
+    char* out = (char*)malloc(la + lb + 1);
+    if (!out) {
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_str_concat\n");
+        exit(1);
+    }
+    memcpy(out, a, la);
+    memcpy(out + la, b, lb + 1);
+    return out;
+}
+
+int64_t ipar_str_eq(const char* a, const char* b) {
+    if (a == b) return 1;
+    if (!a || !b) return 0;
+    return strcmp(a, b) == 0 ? 1 : 0;
+}
+
 static char s_input_buffer[4096];
 
 const char* ipar_input(void) {

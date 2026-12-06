@@ -1,0 +1,9 @@
+fn main() {
+    let a = "hello ";
+    let b = "world";
+    let joined = a + b;
+    println(joined);
+    println(joined == "hello world");
+    println(joined != "hello");
+    println("abc" == "xyz");
+}

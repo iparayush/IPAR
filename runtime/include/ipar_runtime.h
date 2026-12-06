@@ -23,6 +23,10 @@ void println_float(double f);
 void println_char(int64_t c);
 void println_newline(void);
 
+// String helpers
+const char* ipar_str_concat(const char* a, const char* b);
+int64_t ipar_str_eq(const char* a, const char* b);
+
 // Input & utility
 const char* ipar_input(void);
 void ipar_exit(int32_t code);

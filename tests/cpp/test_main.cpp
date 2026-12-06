@@ -197,6 +197,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2010"), "Expected E2010 for global const reassignment");
     }
+    {
+        std::ifstream f("tests/semantic/err_string_sub.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_string_sub.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2002"), "Expected E2002 for invalid string subtraction");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -274,7 +282,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_math.ipar", "42\n25\n4\n"},
         {"tests/integration/test_condition.ipar", "Greater\nEqual\nSmaller\n"},
         {"tests/integration/test_loops.ipar", "15\n10 9 8 \n"},
-        {"tests/integration/test_globals.ipar", "100\n5\n17\n107\n"}
+        {"tests/integration/test_globals.ipar", "100\n5\n17\n107\n"},
+        {"tests/integration/test_strings.ipar", "hello world\ntrue\ntrue\nfalse\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

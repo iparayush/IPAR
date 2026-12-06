@@ -155,6 +155,44 @@ void IRGenerator::visit(BinaryExpr& node) {
     node.rhs->accept(*this);
     IROperand rhsVal = m_lastValue;
 
+    bool isStringOp = (node.lhs->inferredType && node.lhs->inferredType->isString() &&
+                       node.rhs->inferredType && node.rhs->inferredType->isString());
+
+    if (isStringOp && node.op == BinaryOp::Add) {
+        std::string dst = newReg();
+        auto call = std::make_unique<IRInstruction>();
+        call->opcode = IROpcode::Call;
+        call->callee = "ipar_str_concat";
+        call->type = IRType::Ptr;
+        call->dest = IROperand::makeReg(dst);
+        call->operands = {lhsVal, rhsVal};
+        emit(std::move(call));
+        m_lastValue = IROperand::makeReg(dst);
+        return;
+    }
+
+    if (isStringOp && (node.op == BinaryOp::Equal || node.op == BinaryOp::NotEqual)) {
+        std::string eqReg = newReg();
+        auto call = std::make_unique<IRInstruction>();
+        call->opcode = IROpcode::Call;
+        call->callee = "ipar_str_eq";
+        call->type = IRType::I64;
+        call->dest = IROperand::makeReg(eqReg);
+        call->operands = {lhsVal, rhsVal};
+        emit(std::move(call));
+
+        std::string dst = newReg();
+        auto cmp = std::make_unique<IRInstruction>();
+        cmp->opcode = IROpcode::Eq;
+        cmp->type = IRType::I1;
+        cmp->dest = IROperand::makeReg(dst);
+        cmp->operands = {IROperand::makeReg(eqReg),
+                         IROperand::makeImmInt(node.op == BinaryOp::Equal ? 1 : 0)};
+        emit(std::move(cmp));
+        m_lastValue = IROperand::makeReg(dst);
+        return;
+    }
+
     std::string dst = newReg();
     auto inst = std::make_unique<IRInstruction>();
     inst->dest = IROperand::makeReg(dst);
