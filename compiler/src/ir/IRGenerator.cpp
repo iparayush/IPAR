@@ -401,6 +401,10 @@ void IRGenerator::visit(CallExpr& node) {
         targetCallee = "ipar_substring";
     } else if (node.callee == "parse_int") {
         targetCallee = "ipar_parse_int";
+    } else if (node.callee == "panic") {
+        targetCallee = (node.args.size() == 2) ? "ipar_panic_code" : "ipar_panic";
+    } else if (node.callee == "assert") {
+        targetCallee = "ipar_assert";
     } else if (node.callee == "to_string") {
         if (!node.args.empty() && node.args[0]->inferredType) {
             auto t = node.args[0]->inferredType;

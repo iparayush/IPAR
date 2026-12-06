@@ -361,3 +361,20 @@ const char* ipar_input(void) {
 void ipar_exit(int32_t code) {
     exit(code);
 }
+
+void ipar_panic(const char* msg) {
+    fprintf(stderr, "ipar panic: %s\n", msg ? msg : "(null)");
+    exit(1);
+}
+
+void ipar_panic_code(const char* msg, int64_t code) {
+    fprintf(stderr, "ipar panic: %s\n", msg ? msg : "(null)");
+    exit((int)code);
+}
+
+void ipar_assert(int64_t cond, const char* msg) {
+    if (!cond) {
+        fprintf(stderr, "ipar assertion failed: %s\n", msg ? msg : "(null)");
+        exit(1);
+    }
+}

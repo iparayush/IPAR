@@ -61,6 +61,9 @@ void ipar_struct_set_ptr(void* s, int64_t idx, void* val);
 // Input & utility
 const char* ipar_input(void);
 void ipar_exit(int32_t code);
+void ipar_panic(const char* msg);
+void ipar_panic_code(const char* msg, int64_t code);
+void ipar_assert(int64_t cond, const char* msg);
 
 #ifdef __cplusplus
 }

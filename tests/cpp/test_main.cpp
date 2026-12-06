@@ -375,6 +375,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid substring arg types");
     }
+    {
+        std::ifstream f("tests/semantic/err_panic_arg.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_panic_arg.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid panic argument type");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -518,7 +526,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"},
         {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"},
         {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"},
-        {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"}
+        {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"},
+        {"tests/integration/test_panic.ipar", "assert passed\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
@@ -613,6 +622,19 @@ void testArrayBoundsCheckAndFloatArrays() {
     assertTrue(fRes.exitCode == 0 && fRes.output == "6.5\n", "Expected '6.5\\n', got: " + fRes.output);
 }
 
+void testPanicAndAssertRuntime() {
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_panic_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpSrc);
+        out << "fn main() {\n    panic(\"something went wrong\", 7);\n}\n";
+    }
+    auto res = runShell("./bin/iparc run \"" + tmpSrc.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+    assertTrue(res.exitCode == 7, "Expected panic exit code 7, got " + std::to_string(res.exitCode));
+    assertContains(res.output, "ipar panic: something went wrong", "panic stderr message");
+}
+
 } // namespace
 
 int main() {
@@ -637,7 +659,8 @@ int main() {
         {"E2E: heap-allocated input() across multiple calls", testHeapAllocatedInputPreservesMultipleLines},
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
         {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution},
-        {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays}
+        {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays},
+        {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime}
     };
 
     int passed = 0;

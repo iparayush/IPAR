@@ -83,6 +83,11 @@ void SemanticAnalyzer::registerBuiltins() {
     m_functions["to_string"].push_back({"to_string", {b}, s, true, {}});
     m_functions["to_string"].push_back({"to_string", {c}, s, true, {}});
     m_functions["parse_int"].push_back({"parse_int", {s}, i, true, {}});
+
+    // error handling builtins
+    m_functions["panic"].push_back({"panic", {s}, v, true, {}});
+    m_functions["panic"].push_back({"panic", {s, i}, v, true, {}});
+    m_functions["assert"].push_back({"assert", {b, s}, v, true, {}});
 }
 
 const FunctionSignature* SemanticAnalyzer::lookupFunction(const std::string& name,

@@ -184,7 +184,10 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
        << "declare ptr @ipar_struct_get_ptr(ptr, i64)\n"
        << "declare void @ipar_struct_set_ptr(ptr, i64, ptr)\n"
        << "declare ptr @ipar_input()\n"
-       << "declare void @ipar_exit(i32)\n\n";
+       << "declare void @ipar_exit(i32)\n"
+       << "declare void @ipar_panic(ptr)\n"
+       << "declare void @ipar_panic_code(ptr, i64)\n"
+       << "declare void @ipar_assert(i64, ptr)\n\n";
 
     // Build function signature table
     std::unordered_map<std::string, FnSig> sigs;
@@ -229,7 +232,10 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
     sigs["ipar_struct_get_ptr"]= {LLType::Ptr,  {LLType::Ptr, LLType::I64}};
     sigs["ipar_struct_set_ptr"]= {LLType::Void, {LLType::Ptr, LLType::I64, LLType::Ptr}};
     sigs["ipar_input"]         = {LLType::Ptr,  {}};
-    sigs["ipar_exit"]       = {LLType::Void, {LLType::I32}};
+    sigs["ipar_exit"]          = {LLType::Void, {LLType::I32}};
+    sigs["ipar_panic"]         = {LLType::Void, {LLType::Ptr}};
+    sigs["ipar_panic_code"]    = {LLType::Void, {LLType::Ptr, LLType::I64}};
+    sigs["ipar_assert"]        = {LLType::Void, {LLType::I64, LLType::Ptr}};
 
     for (const auto& fn : m_module.functions) {
         FnSig sig;
