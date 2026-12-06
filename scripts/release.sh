@@ -5,14 +5,26 @@ VERSION="${IPAR_VERSION:-0.1.0-alpha}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-ARCH="$(uname -m)"
+RAW_OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+case "${RAW_OS}" in
+    darwin) OS="macos" ;;
+    linux)  OS="linux" ;;
+    *)      OS="${RAW_OS}" ;;
+esac
+
+RAW_ARCH="$(uname -m)"
+case "${RAW_ARCH}" in
+    x86_64|amd64)  ARCH="x64" ;;
+    arm64|aarch64) ARCH="arm64" ;;
+    *)             ARCH="${RAW_ARCH}" ;;
+esac
+
 PKG_NAME="ipar-${VERSION}-${OS}-${ARCH}"
 DIST_DIR="${REPO_ROOT}/dist"
 STAGE_DIR="${DIST_DIR}/${PKG_NAME}"
 TARBALL="${DIST_DIR}/${PKG_NAME}.tar.gz"
 
-echo "Building IPAR ${VERSION} for ${OS}/${ARCH}..."
+echo "Building IPAR ${VERSION} for ${OS}-${ARCH}..."
 cd "${REPO_ROOT}"
 make clean
 make

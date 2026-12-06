@@ -1,7 +1,7 @@
 # Binaries and build artifacts
-bin/
-build/
-dist/
+/bin/
+/build/
+/dist/
 *.o
 *.d
 *.a
@@ -21,6 +21,8 @@ loop_demo
 .DS_Store
 ._*
 
-# Virtualenvs (legacy)
+# Virtualenvs (legacy) & npm packaging artifacts
 .venv/
 venv/
+npm/vendor/
+*.tgz

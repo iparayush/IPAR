@@ -1,0 +1,23 @@
+{
+  "name": "ipar-lang",
+  "version": "0.1.0-alpha",
+  "description": "IPAR: a small natively compiled programming language",
+  "license": "MIT",
+  "bin": {
+    "ipar": "bin/ipar.js",
+    "iparc": "bin/ipar.js",
+    "ipar-lang": "bin/ipar.js"
+  },
+  "scripts": {
+    "postinstall": "node scripts/install.js"
+  },
+  "files": ["bin", "scripts", "README.md", "LICENSE"],
+  "os": ["darwin", "linux"],
+  "engines": { "node": ">=16" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iparayush/IPAR.git"
+  },
+  "homepage": "https://github.com/iparayush/IPAR",
+  "keywords": ["programming-language", "compiler", "llvm", "ipar"]
+}
