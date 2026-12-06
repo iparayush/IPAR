@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,7 +32,11 @@ jobs:
         env:
           IPAR_VERSION: ${{ github.ref_name }}
         run: |
-          export IPAR_VERSION="${IPAR_VERSION#v}"
+          if [[ "${IPAR_VERSION}" == v* ]]; then
+            export IPAR_VERSION="${IPAR_VERSION#v}"
+          else
+            export IPAR_VERSION="0.1.0-alpha"
+          fi
           chmod +x scripts/release.sh
           ./scripts/release.sh
 
@@ -46,6 +51,8 @@ jobs:
   release:
     needs: package
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v4
@@ -53,14 +60,29 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
-          files: |
-            artifacts/*.tar.gz
-            artifacts/*.tar.gz.sha256
+      - name: List downloaded artifacts
+        run: ls -laR artifacts
+
+      - name: Create or update GitHub Release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          FILES=(artifacts/*.tar.gz artifacts/*.tar.gz.sha256)
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "No release tarballs found in artifacts/"
+            exit 1
+          fi
+          if ! gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            PRERELEASE_FLAG=""
+            if [[ "$TAG" == *-* ]]; then
+              PRERELEASE_FLAG="--prerelease"
+            fi
+            gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" \
+              --title "$TAG" --generate-notes $PRERELEASE_FLAG
+          fi
+          gh release upload "$TAG" --repo "${GITHUB_REPOSITORY}" --clobber "${FILES[@]}"
 
   npm-publish:
     needs: release
@@ -82,8 +104,8 @@ jobs:
             exit 0
           fi
           cd npm
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+          if [[ "${GITHUB_REF_NAME}" == *-* ]] && [ -n "$(npm view ipar-lang dist-tags.latest 2>/dev/null || true)" ]; then
             npm publish --access public --provenance --tag alpha
           else
-            npm publish --access public --provenance
+            npm publish --access public --provenance --tag latest
           fi
