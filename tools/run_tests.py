@@ -51,6 +51,11 @@ def test_semantic_err_return_mismatch():
     if rc == 0 or "E2021" not in (out + err):
         raise RuntimeError("Expected E2021 return type mismatch error")
 
+def test_semantic_err_missing_return():
+    rc, out, err = run_cmd("./bin/iparc check tests/semantic/err_missing_return.ipar")
+    if rc == 0 or "E2022" not in (out + err):
+        raise RuntimeError("Expected E2022 missing return path error")
+
 def test_ir_generation():
     rc, out, err = run_cmd("./bin/iparc emit-ir examples/add.ipar")
     if rc != 0 or "function @add" not in out:
@@ -107,6 +112,7 @@ def main():
     run_test("Type Mismatch Check (E2014)", test_semantic_err_type_mismatch)
     run_test("Const Reassignment Check (E2010)", test_semantic_err_const_assign)
     run_test("Return Type Mismatch Check (E2021)", test_semantic_err_return_mismatch)
+    run_test("Missing Return Path Check (E2022)", test_semantic_err_missing_return)
 
     print(f"\n{BOLD}[3. IR & ARM64 CodeGen Tests]{RESET}")
     run_test("Intermediate Representation Emit", test_ir_generation)

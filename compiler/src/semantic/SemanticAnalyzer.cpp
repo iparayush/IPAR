@@ -433,6 +433,31 @@ void SemanticAnalyzer::visit(FunctionDecl& node) {
         }
     }
 
+    auto alwaysReturns = [](auto& self, const Stmt* stmt) -> bool {
+        if (!stmt) return false;
+        if (dynamic_cast<const ReturnStmt*>(stmt)) return true;
+        if (const auto* blk = dynamic_cast<const BlockStmt*>(stmt)) {
+            for (const auto& s : blk->statements) {
+                if (self(self, s.get())) return true;
+            }
+            return false;
+        }
+        if (const auto* ifs = dynamic_cast<const IfStmt*>(stmt)) {
+            return ifs->elseBlock != nullptr &&
+                   self(self, ifs->thenBlock.get()) &&
+                   self(self, ifs->elseBlock.get());
+        }
+        return false;
+    };
+
+    if (node.returnType && !node.returnType->isVoid()) {
+        if (!node.body || !alwaysReturns(alwaysReturns, node.body.get())) {
+            m_diag.error("E2022",
+                         "Non-void function '" + node.name + "' may exit without returning a value of type " + node.returnType->name,
+                         node.location, node.name.length());
+        }
+    }
+
     popScope();
     m_currentFunction = nullptr;
 }

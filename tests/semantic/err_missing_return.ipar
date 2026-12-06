@@ -1,0 +1,9 @@
+fn pick(flag: bool) -> int {
+    if flag {
+        return 1;
+    }
+}
+
+fn main() {
+    println(pick(true));
+}
