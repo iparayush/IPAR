@@ -1,0 +1,77 @@
+// IPAR Standard Library: Math Utilities
+
+fn abs(x: int) -> int {
+    if x < 0 {
+        return -x;
+    }
+    return x;
+}
+
+fn fabs(x: float) -> float {
+    if x < 0.0 {
+        return -x;
+    }
+    return x;
+}
+
+fn min(a: int, b: int) -> int {
+    if a < b {
+        return a;
+    }
+    return b;
+}
+
+fn max(a: int, b: int) -> int {
+    if a > b {
+        return a;
+    }
+    return b;
+}
+
+fn fmin(a: float, b: float) -> float {
+    if a < b {
+        return a;
+    }
+    return b;
+}
+
+fn fmax(a: float, b: float) -> float {
+    if a > b {
+        return a;
+    }
+    return b;
+}
+
+fn pow(base: int, exp: int) -> int {
+    if exp < 0 {
+        panic("pow(): negative exponent not supported for int");
+    }
+    let result = 1;
+    let b = base;
+    let e = exp;
+    while e > 0 {
+        if e % 2 == 1 {
+            result *= b;
+        }
+        b *= b;
+        e /= 2;
+    }
+    return result;
+}
+
+fn sqrt(x: float) -> float {
+    if x < 0.0 {
+        panic("sqrt(): negative input");
+    }
+    if x == 0.0 {
+        return 0.0;
+    }
+    let guess = x;
+    if guess < 1.0 {
+        guess = 1.0;
+    }
+    for i in 0..30 {
+        guess = 0.5 * (guess + x / guess);
+    }
+    return guess;
+}

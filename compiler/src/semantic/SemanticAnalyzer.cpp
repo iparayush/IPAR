@@ -88,6 +88,11 @@ void SemanticAnalyzer::registerBuiltins() {
     m_functions["panic"].push_back({"panic", {s}, v, true, {}});
     m_functions["panic"].push_back({"panic", {s, i}, v, true, {}});
     m_functions["assert"].push_back({"assert", {b, s}, v, true, {}});
+
+    // file I/O builtins
+    m_functions["read_file"].push_back({"read_file", {s}, s, true, {}});
+    m_functions["write_file"].push_back({"write_file", {s, s}, b, true, {}});
+    m_functions["file_exists"].push_back({"file_exists", {s}, b, true, {}});
 }
 
 const FunctionSignature* SemanticAnalyzer::lookupFunction(const std::string& name,

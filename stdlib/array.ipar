@@ -1,0 +1,50 @@
+// IPAR Standard Library: Array Utilities
+
+fn sum_ints(arr: [int]) -> int {
+    let total = 0;
+    for i in 0..len(arr) {
+        total += arr[i];
+    }
+    return total;
+}
+
+fn min_int(arr: [int]) -> int {
+    assert(len(arr) > 0, "min_int() requires a non-empty array");
+    let best = arr[0];
+    for i in 1..len(arr) {
+        if arr[i] < best {
+            best = arr[i];
+        }
+    }
+    return best;
+}
+
+fn max_int(arr: [int]) -> int {
+    assert(len(arr) > 0, "max_int() requires a non-empty array");
+    let best = arr[0];
+    for i in 1..len(arr) {
+        if arr[i] > best {
+            best = arr[i];
+        }
+    }
+    return best;
+}
+
+fn contains_int(arr: [int], target: int) -> bool {
+    for i in 0..len(arr) {
+        if arr[i] == target {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn reverse_ints(arr: [int]) -> [int] {
+    let out: [int] = [];
+    let i = len(arr) - 1;
+    while i >= 0 {
+        push(out, arr[i]);
+        i--;
+    }
+    return out;
+}

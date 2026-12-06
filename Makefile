@@ -69,20 +69,23 @@ PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 LIBDIR ?= $(PREFIX)/lib
 INCDIR ?= $(PREFIX)/include/ipar
+STDLIBDIR ?= $(PREFIX)/share/ipar/stdlib
 
 install: all
-	@mkdir -p $(BINDIR) $(LIBDIR) $(INCDIR)
+	@mkdir -p $(BINDIR) $(LIBDIR) $(INCDIR) $(STDLIBDIR)
 	cp $(BIN) $(BINDIR)/iparc
 	chmod +x $(BINDIR)/iparc
 	cp $(RUNTIME_LIB) $(LIBDIR)/libipar_runtime.a
 	cp runtime/include/ipar_runtime.h $(INCDIR)/
+	cp stdlib/*.ipar $(STDLIBDIR)/
 	@echo "[install] Installed iparc to $(BINDIR)/iparc"
 	@echo "[install] Installed runtime to $(LIBDIR)/libipar_runtime.a"
+	@echo "[install] Installed stdlib to $(STDLIBDIR)"
 
 uninstall:
 	rm -f $(BINDIR)/iparc
 	rm -f $(LIBDIR)/libipar_runtime.a
-	rm -rf $(INCDIR)
+	rm -rf $(INCDIR) $(STDLIBDIR)
 	@echo "[uninstall] Uninstalled IPAR from $(PREFIX)"
 
 pdf:

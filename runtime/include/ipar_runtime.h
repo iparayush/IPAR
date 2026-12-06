@@ -65,6 +65,11 @@ void ipar_panic(const char* msg);
 void ipar_panic_code(const char* msg, int64_t code);
 void ipar_assert(int64_t cond, const char* msg);
 
+// File I/O helpers
+const char* ipar_read_file(const char* path);
+int64_t ipar_write_file(const char* path, const char* content);
+int64_t ipar_file_exists(const char* path);
+
 #ifdef __cplusplus
 }
 #endif

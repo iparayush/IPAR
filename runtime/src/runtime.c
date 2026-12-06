@@ -378,3 +378,57 @@ void ipar_assert(int64_t cond, const char* msg) {
         exit(1);
     }
 }
+
+const char* ipar_read_file(const char* path) {
+    if (!path) {
+        fprintf(stderr, "ipar panic: read_file() received null path\n");
+        exit(1);
+    }
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "ipar panic: cannot open file '%s' for reading\n", path);
+        exit(1);
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        fprintf(stderr, "ipar panic: failed to seek file '%s'\n", path);
+        exit(1);
+    }
+    long sz = ftell(f);
+    if (sz < 0) {
+        fclose(f);
+        fprintf(stderr, "ipar panic: failed to size file '%s'\n", path);
+        exit(1);
+    }
+    rewind(f);
+
+    char* buf = (char*)malloc((size_t)sz + 1);
+    if (!buf) {
+        fclose(f);
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_read_file\n");
+        exit(1);
+    }
+    size_t n = fread(buf, 1, (size_t)sz, f);
+    buf[n] = '\0';
+    fclose(f);
+    return buf;
+}
+
+int64_t ipar_write_file(const char* path, const char* content) {
+    if (!path) return 0;
+    if (!content) content = "";
+    FILE* f = fopen(path, "wb");
+    if (!f) return 0;
+    size_t len = strlen(content);
+    size_t written = fwrite(content, 1, len, f);
+    int closed = fclose(f);
+    return (written == len && closed == 0) ? 1 : 0;
+}
+
+int64_t ipar_file_exists(const char* path) {
+    if (!path) return 0;
+    FILE* f = fopen(path, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+}

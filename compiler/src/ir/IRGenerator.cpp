@@ -405,6 +405,12 @@ void IRGenerator::visit(CallExpr& node) {
         targetCallee = (node.args.size() == 2) ? "ipar_panic_code" : "ipar_panic";
     } else if (node.callee == "assert") {
         targetCallee = "ipar_assert";
+    } else if (node.callee == "read_file") {
+        targetCallee = "ipar_read_file";
+    } else if (node.callee == "write_file") {
+        targetCallee = "ipar_write_file";
+    } else if (node.callee == "file_exists") {
+        targetCallee = "ipar_file_exists";
     } else if (node.callee == "to_string") {
         if (!node.args.empty() && node.args[0]->inferredType) {
             auto t = node.args[0]->inferredType;

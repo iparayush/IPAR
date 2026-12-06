@@ -1,0 +1,48 @@
+// IPAR Standard Library: String Utilities
+
+fn starts_with(s: string, prefix: string) -> bool {
+    let slen = len(s);
+    let plen = len(prefix);
+    if plen > slen {
+        return false;
+    }
+    return substring(s, 0, plen) == prefix;
+}
+
+fn ends_with(s: string, suffix: string) -> bool {
+    let slen = len(s);
+    let xlen = len(suffix);
+    if xlen > slen {
+        return false;
+    }
+    return substring(s, slen - xlen, xlen) == suffix;
+}
+
+fn index_of(haystack: string, needle: string) -> int {
+    let hlen = len(haystack);
+    let nlen = len(needle);
+    if nlen == 0 {
+        return 0;
+    }
+    if nlen > hlen {
+        return -1;
+    }
+    for i in 0..(hlen - nlen + 1) {
+        if substring(haystack, i, nlen) == needle {
+            return i;
+        }
+    }
+    return -1;
+}
+
+fn contains(haystack: string, needle: string) -> bool {
+    return index_of(haystack, needle) >= 0;
+}
+
+fn repeat_str(s: string, count: int) -> string {
+    let out = "";
+    for i in 0..count {
+        out += s;
+    }
+    return out;
+}

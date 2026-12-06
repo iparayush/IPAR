@@ -383,6 +383,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid panic argument type");
     }
+    {
+        std::ifstream f("tests/semantic/err_file_io_args.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_file_io_args.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid write_file arg type");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -536,7 +544,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"},
         {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"},
         {"tests/integration/test_panic.ipar", "assert passed\n"},
-        {"tests/integration/test_imports.ipar", "6\n8\n20\n"}
+        {"tests/integration/test_imports.ipar", "6\n8\n20\n"},
+        {"tests/integration/test_stdlib.ipar", "15\n4\n9\n1024\ntrue\ntrue\ntrue\n2\nababab\n16\n1\n9\ntrue\n2\ntrue\ntrue\nfile io ok\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
@@ -644,6 +653,25 @@ void testPanicAndAssertRuntime() {
     assertContains(res.output, "ipar panic: something went wrong", "panic stderr message");
 }
 
+void testStdlibFloatMathLLVM() {
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_sqrt_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpSrc);
+        out << "import \"stdlib/math.ipar\";\n"
+            << "fn main() {\n"
+            << "    println(fabs(-3.5));\n"
+            << "    println(sqrt(25.0));\n"
+            << "    println(fmin(2.5, 1.5));\n"
+            << "    println(fmax(2.5, 1.5));\n"
+            << "}\n";
+    }
+    auto res = runShell("./bin/iparc run --backend=llvm \"" + tmpSrc.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+    assertTrue(res.exitCode == 0 && res.output == "3.5\n5\n1.5\n2.5\n",
+               "Expected '3.5\\n5\\n1.5\\n2.5\\n', got: " + res.output);
+}
+
 } // namespace
 
 int main() {
@@ -669,7 +697,8 @@ int main() {
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
         {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution},
         {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays},
-        {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime}
+        {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime},
+        {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM}
     };
 
     int passed = 0;

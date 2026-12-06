@@ -1,0 +1,13 @@
+// IPAR Standard Library: File I/O
+
+fn read_text(path: string) -> string {
+    return read_file(path);
+}
+
+fn write_text(path: string, content: string) -> bool {
+    return write_file(path, content);
+}
+
+fn exists(path: string) -> bool {
+    return file_exists(path);
+}

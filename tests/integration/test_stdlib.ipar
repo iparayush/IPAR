@@ -1,0 +1,30 @@
+import "stdlib/math.ipar";
+import "stdlib/string.ipar";
+import "stdlib/array.ipar";
+import "stdlib/io.ipar";
+
+fn main() {
+    println(abs(-15));
+    println(min(9, 4));
+    println(max(9, 4));
+    println(pow(2, 10));
+
+    println(starts_with("ipar_lang", "ipar"));
+    println(ends_with("ipar_lang", "lang"));
+    println(contains("hello ipar", "ipar"));
+    println(index_of("banana", "na"));
+    println(repeat_str("ab", 3));
+
+    let nums = [4, 1, 9, 2];
+    println(sum_ints(nums));
+    println(min_int(nums));
+    println(max_int(nums));
+    println(contains_int(nums, 9));
+    let rev = reverse_ints(nums);
+    println(rev[0]);
+
+    let tmpPath = "/tmp/ipar_stdlib_io_test.txt";
+    println(write_text(tmpPath, "file io ok"));
+    println(exists(tmpPath));
+    println(read_text(tmpPath));
+}

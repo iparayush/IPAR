@@ -155,6 +155,12 @@ def test_integration_imports():
     if rc != 0 or out != expected:
         raise RuntimeError(f"Expected '{expected}', got '{out}'")
 
+def test_integration_stdlib():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_stdlib.ipar")
+    expected = "15\n4\n9\n1024\ntrue\ntrue\ntrue\n2\nababab\n16\n1\n9\ntrue\n2\ntrue\ntrue\nfile io ok\n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
 def main():
     print(f"\n{BOLD}Running IPAR Compiler Test Suite{RESET}\n")
 
@@ -188,6 +194,7 @@ def main():
     run_test("strings_ext.ipar -> len/index/substr/parse", test_integration_strings_ext)
     run_test("panic.ipar -> assert() and panic()", test_integration_panic)
     run_test("imports.ipar -> Multi-file Imports", test_integration_imports)
+    run_test("stdlib.ipar -> Standard Library & File I/O", test_integration_stdlib)
 
     print(f"\n{BOLD}--------------------------------------------------{RESET}")
     print(f"Total Tests: {passed + failed} | {GREEN}Passed: {passed}{RESET} | {RED}Failed: {failed}{RESET}")

@@ -187,7 +187,10 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
        << "declare void @ipar_exit(i32)\n"
        << "declare void @ipar_panic(ptr)\n"
        << "declare void @ipar_panic_code(ptr, i64)\n"
-       << "declare void @ipar_assert(i64, ptr)\n\n";
+       << "declare void @ipar_assert(i64, ptr)\n"
+       << "declare ptr @ipar_read_file(ptr)\n"
+       << "declare i64 @ipar_write_file(ptr, ptr)\n"
+       << "declare i64 @ipar_file_exists(ptr)\n\n";
 
     // Build function signature table
     std::unordered_map<std::string, FnSig> sigs;
@@ -236,6 +239,9 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
     sigs["ipar_panic"]         = {LLType::Void, {LLType::Ptr}};
     sigs["ipar_panic_code"]    = {LLType::Void, {LLType::Ptr, LLType::I64}};
     sigs["ipar_assert"]        = {LLType::Void, {LLType::I64, LLType::Ptr}};
+    sigs["ipar_read_file"]     = {LLType::Ptr,  {LLType::Ptr}};
+    sigs["ipar_write_file"]    = {LLType::I64,  {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_file_exists"]   = {LLType::I64,  {LLType::Ptr}};
 
     for (const auto& fn : m_module.functions) {
         FnSig sig;
