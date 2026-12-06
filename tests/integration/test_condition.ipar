@@ -1,0 +1,15 @@
+fn test_val(x: int) {
+    if x > 10 {
+        println("Greater");
+    } else if x == 10 {
+        println("Equal");
+    } else {
+        println("Smaller");
+    }
+}
+
+fn main() {
+    test_val(15);
+    test_val(10);
+    test_val(3);
+}

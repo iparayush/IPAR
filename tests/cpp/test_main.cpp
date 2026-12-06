@@ -1,0 +1,358 @@
+#include "ipar/diagnostics/Diagnostic.h"
+#include "ipar/lexer/Lexer.h"
+#include "ipar/parser/Parser.h"
+#include "ipar/semantic/SemanticAnalyzer.h"
+#include "ipar/ir/IRGenerator.h"
+#include "ipar/codegen/llvm/LLVMIRCodeGen.h"
+
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#if !defined(_WIN32)
+#include <sys/wait.h>
+#include <unistd.h>
+#define ipar_test_pid getpid
+#else
+#include <process.h>
+#define ipar_test_pid _getpid
+#endif
+
+namespace fs = std::filesystem;
+using namespace ipar;
+
+namespace {
+
+struct CmdResult {
+    int exitCode{-1};
+    std::string output;
+};
+
+CmdResult runShell(const std::string& cmd) {
+    CmdResult res;
+    std::string fullCmd = cmd + " 2>&1";
+#if defined(_WIN32)
+    FILE* pipe = _popen(fullCmd.c_str(), "r");
+#else
+    FILE* pipe = popen(fullCmd.c_str(), "r");
+#endif
+    if (!pipe) {
+        throw std::runtime_error("Failed to popen: " + cmd);
+    }
+    std::array<char, 512> buf;
+    while (fgets(buf.data(), static_cast<int>(buf.size()), pipe) != nullptr) {
+        res.output += buf.data();
+    }
+#if defined(_WIN32)
+    res.exitCode = _pclose(pipe);
+#else
+    int raw = pclose(pipe);
+    res.exitCode = WIFEXITED(raw) ? WEXITSTATUS(raw) : 1;
+#endif
+    return res;
+}
+
+void assertTrue(bool cond, const std::string& msg) {
+    if (!cond) {
+        throw std::runtime_error(msg);
+    }
+}
+
+void assertContains(const std::string& haystack, const std::string& needle, const std::string& context) {
+    if (haystack.find(needle) == std::string::npos) {
+        throw std::runtime_error(context + ": expected substring '" + needle + "', got:\n" + haystack);
+    }
+}
+
+std::unique_ptr<Program> parseAndCheck(const std::string& source,
+                                       DiagnosticEngine& diag,
+                                       bool expectErrors = false) {
+    Lexer lexer(source, "test.ipar", diag);
+    auto tokens = lexer.tokenizeAll();
+    if (!expectErrors) {
+        assertTrue(!diag.hasErrors(), "Unexpected lexer error");
+    }
+
+    Parser parser(std::move(tokens), diag);
+    auto prog = parser.parseProgram();
+    if (!expectErrors) {
+        assertTrue(prog != nullptr && !diag.hasErrors(), "Unexpected parser error");
+    }
+
+    if (prog && !diag.hasErrors()) {
+        SemanticAnalyzer sema(diag);
+        sema.analyze(*prog);
+    }
+    return prog;
+}
+
+bool hasDiagCode(const DiagnosticEngine& diag, const std::string& code) {
+    for (const auto& d : diag.getDiagnostics()) {
+        if (d.code == code) return true;
+    }
+    return false;
+}
+
+void testLexerTokensAndLocations() {
+    std::string src = "// header comment\nfn main() {\n    let x = 42;\n    Show(\"hi\");\n}\n";
+    DiagnosticEngine diag(src, "lex.ipar");
+    Lexer lexer(src, "lex.ipar", diag);
+    auto tokens = lexer.tokenizeAll();
+
+    assertTrue(!diag.hasErrors(), "Lexer reported unexpected error");
+    assertTrue(tokens.size() >= 15, "Expected >= 15 tokens");
+    assertTrue(tokens[0].type == TokenType::KwFn, "Expected 'fn' keyword");
+    assertTrue(tokens[0].location.line == 2, "Expected 'fn' on line 2");
+    assertTrue(tokens[0].location.col == 1, "Expected 'fn' at col 1");
+    assertTrue(tokens[1].type == TokenType::Identifier && tokens[1].lexeme == "main", "Expected 'main'");
+    assertTrue(tokens.back().type == TokenType::Eof, "Expected EOF token at end");
+}
+
+void testLexerInvalidStringDiagnostic() {
+    std::string src = "fn main() {\n    let s = \"unterminated\n}\n";
+    DiagnosticEngine diag(src, "bad_str.ipar");
+    Lexer lexer(src, "bad_str.ipar", diag);
+    lexer.tokenizeAll();
+    assertTrue(diag.hasErrors(), "Expected lexer error for unterminated string");
+    assertTrue(!diag.getDiagnostics().empty(), "Expected at least one diagnostic");
+}
+
+void testParserAndASTPrecedence() {
+    std::string src = R"(
+        fn compute(a: int, b: int) -> int {
+            return a + b * 2;
+        }
+        fn main() {
+            let x = compute(3, 4);
+            Show(x);
+        }
+    )";
+    DiagnosticEngine diag(src, "ast.ipar");
+    auto prog = parseAndCheck(src, diag);
+    assertTrue(prog->functions.size() == 2, "Expected 2 functions in AST");
+    assertTrue(prog->functions[0]->name == "compute", "Expected compute function");
+    assertTrue(prog->functions[0]->params.size() == 2, "Expected 2 params");
+
+    auto* retStmt = dynamic_cast<ReturnStmt*>(prog->functions[0]->body->statements[0].get());
+    assertTrue(retStmt != nullptr, "Expected ReturnStmt");
+    auto* addExpr = dynamic_cast<BinaryExpr*>(retStmt->value.get());
+    assertTrue(addExpr != nullptr && addExpr->op == BinaryOp::Add, "Expected top-level Add node");
+    auto* mulExpr = dynamic_cast<BinaryExpr*>(addExpr->rhs.get());
+    assertTrue(mulExpr != nullptr && mulExpr->op == BinaryOp::Mul, "Expected right-hand Mul node for precedence");
+}
+
+void testInvalidSyntaxReportsError() {
+    std::string src = "fn main() { let x = ; }";
+    DiagnosticEngine diag(src, "bad_syntax.ipar");
+    parseAndCheck(src, diag, true);
+    assertTrue(diag.hasErrors(), "Expected parser error on invalid syntax");
+}
+
+void testSemanticDiagnostics() {
+    {
+        std::ifstream f("tests/semantic/err_undefined_var.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_undefined_var.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E0012"), "Expected E0012 for undefined var");
+    }
+    {
+        std::ifstream f("tests/semantic/err_type_mismatch.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_type_mismatch.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2014"), "Expected E2014 for type mismatch");
+    }
+    {
+        std::ifstream f("tests/semantic/err_const_assign.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_const_assign.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2010"), "Expected E2010 for const reassignment");
+    }
+    {
+        std::ifstream f("tests/semantic/err_return_mismatch.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_return_mismatch.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2021"), "Expected E2021 for return type mismatch");
+    }
+}
+
+void testLLVMIRGenerationUnit() {
+    std::string src = R"(
+        fn add(a: int, b: int) -> int {
+            return a + b;
+        }
+        fn main() {
+            let f = 1.5 + 2.5;
+            Show("Hello, World!");
+            Show(add(10, 20));
+            Show(f);
+        }
+    )";
+    DiagnosticEngine diag(src, "llvm_unit.ipar");
+    auto prog = parseAndCheck(src, diag);
+    IRGenerator irGen(diag);
+    auto mod = irGen.generate(*prog);
+    assertTrue(mod != nullptr && !diag.hasErrors(), "IR generation failed");
+
+    LLVMIRCodeGen llvmGen(*mod);
+    std::string ll = llvmGen.generate();
+    assertContains(ll, "define i64 @add(i64 %param_a, i64 %param_b)", "LLVMIR add signature");
+    assertContains(ll, "define i32 @main()", "LLVMIR main signature");
+    assertContains(ll, "fadd double", "LLVMIR float add");
+    assertContains(ll, "call void @println_string(ptr", "LLVMIR Show string call");
+    assertContains(ll, "call void @println_float(double", "LLVMIR Show float call");
+}
+
+void testCLIMetaCommands() {
+    auto ver = runShell("./bin/iparc --version");
+    assertTrue(ver.exitCode == 0, "iparc --version failed");
+    assertContains(ver.output, "iparc version", "version output");
+
+    auto help = runShell("./bin/iparc --help");
+    assertTrue(help.exitCode == 0, "iparc --help failed");
+    assertContains(help.output, "emit-llvm", "help output mentions emit-llvm");
+    assertContains(help.output, "doctor", "help output mentions doctor");
+
+    auto doc = runShell("./bin/iparc doctor");
+    assertTrue(doc.exitCode == 0, "iparc doctor failed:\n" + doc.output);
+    assertContains(doc.output, "[OK]   clang:", "doctor confirms clang");
+    assertContains(doc.output, "[OK]   runtime:", "doctor confirms runtime");
+}
+
+void testBuildAndRunShowHello() {
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_show_" + std::to_string(ipar_test_pid()) + ".ipar");
+    fs::path tmpBin = fs::temp_directory_path() / ("ipar_show_bin_" + std::to_string(ipar_test_pid()));
+
+    {
+        std::ofstream out(tmpSrc);
+        out << "fn main() {\n    Show(\"Hello, World!\");\n}\n";
+    }
+
+    auto buildRes = runShell("./bin/iparc build \"" + tmpSrc.string() + "\" -o \"" + tmpBin.string() + "\"");
+    assertTrue(buildRes.exitCode == 0, "Build failed:\n" + buildRes.output);
+    assertTrue(fs::exists(tmpBin), "Expected compiled native binary to exist");
+
+    auto execRes = runShell("\"" + tmpBin.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+    fs::remove(tmpBin, ec);
+
+    assertTrue(execRes.exitCode == 0, "Executed binary exited non-zero");
+    assertTrue(execRes.output == "Hello, World!\n", "Expected 'Hello, World!\\n', got: " + execRes.output);
+}
+
+void testIntegrationProgramsBothBackends() {
+    struct Case {
+        std::string file;
+        std::string expected;
+    };
+    std::vector<Case> cases = {
+        {"tests/integration/test_hello.ipar", "Hello, IPAR!"},
+        {"tests/integration/test_math.ipar", "42\n25\n4\n"},
+        {"tests/integration/test_condition.ipar", "Greater\nEqual\nSmaller\n"},
+        {"tests/integration/test_loops.ipar", "15\n10 9 8 \n"}
+    };
+
+    for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
+        for (const auto& tc : cases) {
+            auto res = runShell("./bin/iparc run --backend=" + backend + " \"" + tc.file + "\"");
+            assertTrue(res.exitCode == 0, "Failed running " + tc.file + " on " + backend + ":\n" + res.output);
+            assertTrue(res.output == tc.expected,
+                       "Output mismatch for " + tc.file + " (" + backend + "): expected '" +
+                       tc.expected + "', got '" + res.output + "'");
+        }
+    }
+}
+
+void testLLVMFloatAndRecursionExecution() {
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_adv_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpSrc);
+        out << R"(
+fn fact(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    }
+    return n * fact(n - 1);
+}
+
+fn main() {
+    let pi = 3.5;
+    let two = 2.0;
+    let prod = pi * two;
+    Show(fact(6));
+    Show(prod);
+    Show(prod > 6.5);
+}
+)";
+    }
+
+    auto res = runShell("./bin/iparc run --backend=llvm \"" + tmpSrc.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+
+    assertTrue(res.exitCode == 0, "Float+recursion execution failed:\n" + res.output);
+    assertTrue(res.output == "720\n7\ntrue\n", "Expected '720\\n7\\ntrue\\n', got:\n" + res.output);
+}
+
+} // namespace
+
+int main() {
+    struct TestEntry {
+        std::string name;
+        std::function<void()> fn;
+    };
+
+    std::vector<TestEntry> tests = {
+        {"Lexer: tokens & source locations", testLexerTokensAndLocations},
+        {"Lexer: invalid string diagnostic", testLexerInvalidStringDiagnostic},
+        {"Parser/AST: operator precedence", testParserAndASTPrecedence},
+        {"Parser: invalid syntax error", testInvalidSyntaxReportsError},
+        {"Semantic: error codes (E0012/E2010/E2014/E2021)", testSemanticDiagnostics},
+        {"LLVM IR: module & float/string emission", testLLVMIRGenerationUnit},
+        {"CLI: --version, --help, doctor", testCLIMetaCommands},
+        {"E2E: build & run Show(\"Hello, World!\")", testBuildAndRunShowHello},
+        {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
+        {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution}
+    };
+
+    int passed = 0;
+    int failed = 0;
+
+    std::cout << "\n\033[1mRunning IPAR Native C++ Compiler Test Suite\033[0m\n\n";
+    for (const auto& t : tests) {
+        std::cout << "  Testing " << t.name << " ... " << std::flush;
+        try {
+            t.fn();
+            std::cout << "\033[1;32m[PASS]\033[0m\n";
+            passed++;
+        } catch (const std::exception& ex) {
+            std::cout << "\033[1;31m[FAIL]\033[0m\n    " << ex.what() << "\n";
+            failed++;
+        }
+    }
+
+    std::cout << "\n--------------------------------------------------\n"
+              << "Total: " << (passed + failed)
+              << " | \033[1;32mPassed: " << passed << "\033[0m"
+              << " | \033[1;31mFailed: " << failed << "\033[0m\n"
+              << "--------------------------------------------------\n\n";
+
+    return failed == 0 ? 0 : 1;
+}
+

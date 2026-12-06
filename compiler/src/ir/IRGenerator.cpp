@@ -1,0 +1,565 @@
+#include "ipar/ir/IRGenerator.h"
+
+namespace ipar {
+
+IRGenerator::IRGenerator(DiagnosticEngine& diag)
+    : m_diag(diag) {
+    pushEnv();
+}
+
+void IRGenerator::pushEnv() {
+    auto newEnv = std::make_shared<Env>();
+    newEnv->parent = m_env;
+    m_env = newEnv;
+}
+
+void IRGenerator::popEnv() {
+    if (m_env) {
+        m_env = m_env->parent;
+    }
+}
+
+void IRGenerator::defineVar(const std::string& name, IROperand ptr) {
+    if (m_env) {
+        m_env->vars[name] = ptr;
+    }
+}
+
+IROperand IRGenerator::lookupVar(const std::string& name) const {
+    auto curr = m_env;
+    while (curr) {
+        auto it = curr->vars.find(name);
+        if (it != curr->vars.end()) {
+            return it->second;
+        }
+        curr = curr->parent;
+    }
+    return IROperand::makeReg("%undefined");
+}
+
+std::string IRGenerator::newReg() {
+    return "%r" + std::to_string(m_regCounter++);
+}
+
+std::string IRGenerator::newLabel(const std::string& prefix) {
+    return prefix + "_" + std::to_string(m_labelCounter++);
+}
+
+void IRGenerator::emit(std::unique_ptr<IRInstruction> inst) {
+    if (m_currentBlock) {
+        m_currentBlock->instructions.push_back(std::move(inst));
+    }
+}
+
+void IRGenerator::setBlock(IRBasicBlock* block) {
+    m_currentBlock = block;
+}
+
+IRType IRGenerator::astTypeToIRType(const Type* type) const {
+    if (!type) return IRType::I64;
+    switch (type->kind) {
+        case TypeKind::Void: return IRType::Void;
+        case TypeKind::Int: return IRType::I64;
+        case TypeKind::Float: return IRType::F64;
+        case TypeKind::Bool: return IRType::I1;
+        case TypeKind::String: return IRType::Ptr;
+        case TypeKind::Char: return IRType::I64;
+        case TypeKind::Custom: return IRType::Ptr;
+    }
+    return IRType::I64;
+}
+
+std::unique_ptr<IRModule> IRGenerator::generate(Program& program) {
+    m_module = std::make_unique<IRModule>();
+
+    for (auto& fn : program.functions) {
+        fn->accept(*this);
+    }
+
+    return std::move(m_module);
+}
+
+void IRGenerator::visit(IntLiteralExpr& node) {
+    m_lastValue = IROperand::makeImmInt(node.value);
+}
+
+void IRGenerator::visit(FloatLiteralExpr& node) {
+    m_lastValue = IROperand::makeImmFloat(node.value);
+}
+
+void IRGenerator::visit(BoolLiteralExpr& node) {
+    m_lastValue = IROperand::makeImmInt(node.value ? 1 : 0);
+}
+
+void IRGenerator::visit(StringLiteralExpr& node) {
+    std::string label = m_module->addStringConstant(node.value);
+    m_lastValue = IROperand::makeStringRef(label);
+}
+
+void IRGenerator::visit(CharLiteralExpr& node) {
+    m_lastValue = IROperand::makeImmInt(static_cast<int64_t>(node.value));
+}
+
+void IRGenerator::visit(IdentifierExpr& node) {
+    IROperand varPtr = lookupVar(node.name);
+    std::string dst = newReg();
+    auto inst = std::make_unique<IRInstruction>();
+    inst->opcode = IROpcode::Load;
+    inst->type = astTypeToIRType(node.inferredType.get());
+    inst->dest = IROperand::makeReg(dst);
+    inst->operands = {varPtr};
+    emit(std::move(inst));
+    m_lastValue = IROperand::makeReg(dst);
+}
+
+void IRGenerator::visit(BinaryExpr& node) {
+    node.lhs->accept(*this);
+    IROperand lhsVal = m_lastValue;
+
+    node.rhs->accept(*this);
+    IROperand rhsVal = m_lastValue;
+
+    std::string dst = newReg();
+    auto inst = std::make_unique<IRInstruction>();
+    inst->dest = IROperand::makeReg(dst);
+    inst->type = astTypeToIRType(node.inferredType.get());
+
+    switch (node.op) {
+        case BinaryOp::Add: inst->opcode = IROpcode::Add; break;
+        case BinaryOp::Sub: inst->opcode = IROpcode::Sub; break;
+        case BinaryOp::Mul: inst->opcode = IROpcode::Mul; break;
+        case BinaryOp::Div: inst->opcode = IROpcode::SDiv; break;
+        case BinaryOp::Mod: inst->opcode = IROpcode::SRem; break;
+        case BinaryOp::Equal: inst->opcode = IROpcode::Eq; break;
+        case BinaryOp::NotEqual: inst->opcode = IROpcode::Ne; break;
+        case BinaryOp::Less: inst->opcode = IROpcode::Lt; break;
+        case BinaryOp::Greater: inst->opcode = IROpcode::Gt; break;
+        case BinaryOp::LessEqual: inst->opcode = IROpcode::Le; break;
+        case BinaryOp::GreaterEqual: inst->opcode = IROpcode::Ge; break;
+        case BinaryOp::And: inst->opcode = IROpcode::And; break;
+        case BinaryOp::Or: inst->opcode = IROpcode::Or; break;
+    }
+
+    inst->operands = {lhsVal, rhsVal};
+    emit(std::move(inst));
+    m_lastValue = IROperand::makeReg(dst);
+}
+
+void IRGenerator::visit(UnaryExpr& node) {
+    node.operand->accept(*this);
+    IROperand opnd = m_lastValue;
+
+    std::string dst = newReg();
+    auto inst = std::make_unique<IRInstruction>();
+    inst->dest = IROperand::makeReg(dst);
+    inst->type = astTypeToIRType(node.inferredType.get());
+
+    if (node.op == UnaryOp::Neg) {
+        inst->opcode = IROpcode::Neg;
+    } else {
+        inst->opcode = IROpcode::Not;
+    }
+
+    inst->operands = {opnd};
+    emit(std::move(inst));
+    m_lastValue = IROperand::makeReg(dst);
+}
+
+void IRGenerator::visit(CallExpr& node) {
+    std::vector<IROperand> argVals;
+    for (auto& arg : node.args) {
+        arg->accept(*this);
+        argVals.push_back(m_lastValue);
+    }
+
+    std::string targetCallee = node.callee;
+
+    // Check for builtin mappings
+    if (node.callee == "print") {
+        if (!node.args.empty() && node.args[0]->inferredType) {
+            auto t = node.args[0]->inferredType;
+            if (t->isString()) targetCallee = "print_string";
+            else if (t->isInt()) targetCallee = "print_int";
+            else if (t->isBool()) targetCallee = "print_bool";
+            else if (t->isFloat()) targetCallee = "print_float";
+            else if (t->isChar()) targetCallee = "print_char";
+        }
+    } else if (node.callee == "println" || node.callee == "Show") {
+        if (node.args.empty()) {
+            targetCallee = "println_newline";
+        } else if (node.args[0]->inferredType) {
+            auto t = node.args[0]->inferredType;
+            if (t->isString()) targetCallee = "println_string";
+            else if (t->isInt()) targetCallee = "println_int";
+            else if (t->isBool()) targetCallee = "println_bool";
+            else if (t->isFloat()) targetCallee = "println_float";
+            else if (t->isChar()) targetCallee = "println_char";
+        }
+    } else if (node.callee == "input") {
+        targetCallee = "ipar_input";
+    }
+
+    auto inst = std::make_unique<IRInstruction>();
+    inst->opcode = IROpcode::Call;
+    inst->callee = targetCallee;
+    inst->type = astTypeToIRType(node.inferredType.get());
+    inst->operands = std::move(argVals);
+
+    if (inst->type != IRType::Void) {
+        std::string dst = newReg();
+        inst->dest = IROperand::makeReg(dst);
+        m_lastValue = IROperand::makeReg(dst);
+    } else {
+        m_lastValue = IROperand::makeImmInt(0);
+    }
+
+    emit(std::move(inst));
+}
+
+void IRGenerator::visit(AssignExpr& node) {
+    node.value->accept(*this);
+    IROperand val = m_lastValue;
+
+    IROperand varPtr = lookupVar(node.name);
+
+    auto inst = std::make_unique<IRInstruction>();
+    inst->opcode = IROpcode::Store;
+    inst->type = astTypeToIRType(node.inferredType.get());
+    inst->operands = {val, varPtr};
+    emit(std::move(inst));
+
+    m_lastValue = val;
+}
+
+void IRGenerator::visit(RangeExpr& node) {
+    (void)node;
+    // Handled in ForStmt
+}
+
+void IRGenerator::visit(BlockStmt& node) {
+    pushEnv();
+    for (auto& s : node.statements) {
+        s->accept(*this);
+    }
+    popEnv();
+}
+
+void IRGenerator::visit(VarDeclStmt& node) {
+    std::string ptrReg = "%" + node.name + "_ptr_" + std::to_string(m_regCounter++);
+    IRType varType = astTypeToIRType(node.declaredType ? node.declaredType.get() : (node.initializer && node.initializer->inferredType ? node.initializer->inferredType.get() : nullptr));
+    auto allocaInst = std::make_unique<IRInstruction>();
+    allocaInst->opcode = IROpcode::Alloca;
+    allocaInst->type = varType;
+    allocaInst->dest = IROperand::makeReg(ptrReg);
+    emit(std::move(allocaInst));
+
+    defineVar(node.name, IROperand::makeReg(ptrReg));
+
+    if (node.initializer) {
+        node.initializer->accept(*this);
+        IROperand initVal = m_lastValue;
+
+        auto storeInst = std::make_unique<IRInstruction>();
+        storeInst->opcode = IROpcode::Store;
+        storeInst->type = varType;
+        storeInst->operands = {initVal, IROperand::makeReg(ptrReg)};
+        emit(std::move(storeInst));
+    }
+}
+
+void IRGenerator::visit(ExprStmt& node) {
+    if (node.expr) {
+        node.expr->accept(*this);
+    }
+}
+
+void IRGenerator::visit(IfStmt& node) {
+    node.condition->accept(*this);
+    IROperand condVal = m_lastValue;
+
+    std::string thenLbl = newLabel("L_then");
+    std::string elseLbl = newLabel("L_else");
+    std::string mergeLbl = newLabel("L_merge");
+
+    std::string falseTarget = node.elseBlock ? elseLbl : mergeLbl;
+
+    auto cbr = std::make_unique<IRInstruction>();
+    cbr->opcode = IROpcode::CondBr;
+    cbr->operands = {condVal, IROperand::makeLabel(thenLbl), IROperand::makeLabel(falseTarget)};
+    emit(std::move(cbr));
+
+    // Then Block
+    auto thenBlock = m_currentFunction->getOrCreateBlock(thenLbl);
+    setBlock(thenBlock);
+    if (node.thenBlock) {
+        node.thenBlock->accept(*this);
+    }
+    auto brToMerge = std::make_unique<IRInstruction>();
+    brToMerge->opcode = IROpcode::Br;
+    brToMerge->operands = {IROperand::makeLabel(mergeLbl)};
+    emit(std::move(brToMerge));
+
+    // Else Block
+    if (node.elseBlock) {
+        auto elseBlock = m_currentFunction->getOrCreateBlock(elseLbl);
+        setBlock(elseBlock);
+        node.elseBlock->accept(*this);
+        auto brFromElse = std::make_unique<IRInstruction>();
+        brFromElse->opcode = IROpcode::Br;
+        brFromElse->operands = {IROperand::makeLabel(mergeLbl)};
+        emit(std::move(brFromElse));
+    }
+
+    // Merge Block
+    auto mergeBlock = m_currentFunction->getOrCreateBlock(mergeLbl);
+    setBlock(mergeBlock);
+}
+
+void IRGenerator::visit(WhileStmt& node) {
+    std::string condLbl = newLabel("L_while_cond");
+    std::string bodyLbl = newLabel("L_while_body");
+    std::string endLbl = newLabel("L_while_end");
+
+    auto brCond = std::make_unique<IRInstruction>();
+    brCond->opcode = IROpcode::Br;
+    brCond->operands = {IROperand::makeLabel(condLbl)};
+    emit(std::move(brCond));
+
+    // Cond Block
+    auto condBlock = m_currentFunction->getOrCreateBlock(condLbl);
+    setBlock(condBlock);
+    node.condition->accept(*this);
+    IROperand condVal = m_lastValue;
+
+    auto cbr = std::make_unique<IRInstruction>();
+    cbr->opcode = IROpcode::CondBr;
+    cbr->operands = {condVal, IROperand::makeLabel(bodyLbl), IROperand::makeLabel(endLbl)};
+    emit(std::move(cbr));
+
+    // Body Block
+    auto bodyBlock = m_currentFunction->getOrCreateBlock(bodyLbl);
+    setBlock(bodyBlock);
+    if (node.body) {
+        node.body->accept(*this);
+    }
+    auto brLoop = std::make_unique<IRInstruction>();
+    brLoop->opcode = IROpcode::Br;
+    brLoop->operands = {IROperand::makeLabel(condLbl)};
+    emit(std::move(brLoop));
+
+    // End Block
+    auto endBlock = m_currentFunction->getOrCreateBlock(endLbl);
+    setBlock(endBlock);
+}
+
+void IRGenerator::visit(ForStmt& node) {
+    // Evaluate start and end
+    node.range->start->accept(*this);
+    IROperand startVal = m_lastValue;
+
+    node.range->end->accept(*this);
+    IROperand endVal = m_lastValue;
+
+    pushEnv();
+
+    // Allocate variable for iterator
+    std::string iterPtr = "%" + node.iteratorName + "_ptr_" + std::to_string(m_regCounter++);
+    auto allocaInst = std::make_unique<IRInstruction>();
+    allocaInst->opcode = IROpcode::Alloca;
+    allocaInst->type = IRType::I64;
+    allocaInst->dest = IROperand::makeReg(iterPtr);
+    emit(std::move(allocaInst));
+
+    defineVar(node.iteratorName, IROperand::makeReg(iterPtr));
+
+    // Store startVal into iterator
+    auto initStore = std::make_unique<IRInstruction>();
+    initStore->opcode = IROpcode::Store;
+    initStore->type = IRType::I64;
+    initStore->operands = {startVal, IROperand::makeReg(iterPtr)};
+    emit(std::move(initStore));
+
+    // Allocate variable for endVal so it is preserved
+    std::string endPtr = "%for_end_" + std::to_string(m_regCounter++);
+    auto allocaEnd = std::make_unique<IRInstruction>();
+    allocaEnd->opcode = IROpcode::Alloca;
+    allocaEnd->type = IRType::I64;
+    allocaEnd->dest = IROperand::makeReg(endPtr);
+    emit(std::move(allocaEnd));
+
+    auto endStore = std::make_unique<IRInstruction>();
+    endStore->opcode = IROpcode::Store;
+    endStore->type = IRType::I64;
+    endStore->operands = {endVal, IROperand::makeReg(endPtr)};
+    emit(std::move(endStore));
+
+    std::string condLbl = newLabel("L_for_cond");
+    std::string bodyLbl = newLabel("L_for_body");
+    std::string endLbl = newLabel("L_for_end");
+
+    auto brCond = std::make_unique<IRInstruction>();
+    brCond->opcode = IROpcode::Br;
+    brCond->operands = {IROperand::makeLabel(condLbl)};
+    emit(std::move(brCond));
+
+    // Cond block
+    auto condBlock = m_currentFunction->getOrCreateBlock(condLbl);
+    setBlock(condBlock);
+
+    std::string curVal = newReg();
+    auto loadIter = std::make_unique<IRInstruction>();
+    loadIter->opcode = IROpcode::Load;
+    loadIter->type = IRType::I64;
+    loadIter->dest = IROperand::makeReg(curVal);
+    loadIter->operands = {IROperand::makeReg(iterPtr)};
+    emit(std::move(loadIter));
+
+    std::string loadedEnd = newReg();
+    auto loadEndInst = std::make_unique<IRInstruction>();
+    loadEndInst->opcode = IROpcode::Load;
+    loadEndInst->type = IRType::I64;
+    loadEndInst->dest = IROperand::makeReg(loadedEnd);
+    loadEndInst->operands = {IROperand::makeReg(endPtr)};
+    emit(std::move(loadEndInst));
+
+    std::string cmpRes = newReg();
+    auto cmpInst = std::make_unique<IRInstruction>();
+    cmpInst->opcode = IROpcode::Lt;
+    cmpInst->type = IRType::I1;
+    cmpInst->dest = IROperand::makeReg(cmpRes);
+    cmpInst->operands = {IROperand::makeReg(curVal), IROperand::makeReg(loadedEnd)};
+    emit(std::move(cmpInst));
+
+    auto cbr = std::make_unique<IRInstruction>();
+    cbr->opcode = IROpcode::CondBr;
+    cbr->operands = {IROperand::makeReg(cmpRes), IROperand::makeLabel(bodyLbl), IROperand::makeLabel(endLbl)};
+    emit(std::move(cbr));
+
+    // Body block
+    auto bodyBlock = m_currentFunction->getOrCreateBlock(bodyLbl);
+    setBlock(bodyBlock);
+    if (node.body) {
+        for (auto& s : node.body->statements) {
+            s->accept(*this);
+        }
+    }
+
+    // Increment
+    std::string currentValBeforeInc = newReg();
+    auto loadBeforeInc = std::make_unique<IRInstruction>();
+    loadBeforeInc->opcode = IROpcode::Load;
+    loadBeforeInc->type = IRType::I64;
+    loadBeforeInc->dest = IROperand::makeReg(currentValBeforeInc);
+    loadBeforeInc->operands = {IROperand::makeReg(iterPtr)};
+    emit(std::move(loadBeforeInc));
+
+    std::string nextVal = newReg();
+    auto incInst = std::make_unique<IRInstruction>();
+    incInst->opcode = IROpcode::Add;
+    incInst->type = IRType::I64;
+    incInst->dest = IROperand::makeReg(nextVal);
+    incInst->operands = {IROperand::makeReg(currentValBeforeInc), IROperand::makeImmInt(1)};
+    emit(std::move(incInst));
+
+    auto storeInc = std::make_unique<IRInstruction>();
+    storeInc->opcode = IROpcode::Store;
+    storeInc->type = IRType::I64;
+    storeInc->operands = {IROperand::makeReg(nextVal), IROperand::makeReg(iterPtr)};
+    emit(std::move(storeInc));
+
+    auto brLoop = std::make_unique<IRInstruction>();
+    brLoop->opcode = IROpcode::Br;
+    brLoop->operands = {IROperand::makeLabel(condLbl)};
+    emit(std::move(brLoop));
+
+    // End block
+    auto endBlock = m_currentFunction->getOrCreateBlock(endLbl);
+    setBlock(endBlock);
+
+    popEnv();
+}
+
+void IRGenerator::visit(ReturnStmt& node) {
+    auto retInst = std::make_unique<IRInstruction>();
+    retInst->opcode = IROpcode::Ret;
+    if (node.value) {
+        node.value->accept(*this);
+        retInst->operands = {m_lastValue};
+        retInst->type = astTypeToIRType(node.value->inferredType.get());
+    } else {
+        retInst->type = IRType::Void;
+    }
+    emit(std::move(retInst));
+}
+
+void IRGenerator::visit(FunctionDecl& node) {
+    auto irFn = std::make_unique<IRFunction>();
+    irFn->name = node.name;
+    irFn->returnType = astTypeToIRType(node.returnType.get());
+
+    pushEnv();
+
+    for (const auto& p : node.params) {
+        irFn->params.push_back({p.name, astTypeToIRType(p.type.get())});
+    }
+
+    m_currentFunction = irFn.get();
+    auto entryBlock = irFn->getOrCreateBlock("entry");
+    setBlock(entryBlock);
+
+    // For each parameter, allocate local variable slot and store parameter value
+    for (size_t i = 0; i < node.params.size(); ++i) {
+        const auto& p = node.params[i];
+        std::string ptrReg = "%" + p.name + "_ptr";
+        IRType paramType = astTypeToIRType(p.type.get());
+
+        auto allocaInst = std::make_unique<IRInstruction>();
+        allocaInst->opcode = IROpcode::Alloca;
+        allocaInst->type = paramType;
+        allocaInst->dest = IROperand::makeReg(ptrReg);
+        emit(std::move(allocaInst));
+
+        defineVar(p.name, IROperand::makeReg(ptrReg));
+
+        auto storeInst = std::make_unique<IRInstruction>();
+        storeInst->opcode = IROpcode::Store;
+        storeInst->type = paramType;
+        storeInst->operands = {IROperand::makeReg("%param_" + p.name), IROperand::makeReg(ptrReg)};
+        emit(std::move(storeInst));
+    }
+
+    if (node.body) {
+        for (auto& s : node.body->statements) {
+            s->accept(*this);
+        }
+    }
+
+    // Ensure the last block has a terminator
+    if (m_currentBlock->instructions.empty() ||
+        (m_currentBlock->instructions.back()->opcode != IROpcode::Ret &&
+         m_currentBlock->instructions.back()->opcode != IROpcode::Br &&
+         m_currentBlock->instructions.back()->opcode != IROpcode::CondBr)) {
+        auto retInst = std::make_unique<IRInstruction>();
+        retInst->opcode = IROpcode::Ret;
+        if (irFn->returnType == IRType::Void) {
+            retInst->type = IRType::Void;
+        } else {
+            retInst->type = irFn->returnType;
+            retInst->operands = {IROperand::makeImmInt(0)};
+        }
+        emit(std::move(retInst));
+    }
+
+    popEnv();
+    m_module->functions.push_back(std::move(irFn));
+    m_currentFunction = nullptr;
+    m_currentBlock = nullptr;
+}
+
+void IRGenerator::visit(Program& node) {
+    (void)node;
+    (void)m_diag;
+    // Handled in generate()
+}
+
+} // namespace ipar

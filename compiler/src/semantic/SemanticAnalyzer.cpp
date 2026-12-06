@@ -1,0 +1,444 @@
+#include "ipar/semantic/SemanticAnalyzer.h"
+
+namespace ipar {
+
+SemanticAnalyzer::SemanticAnalyzer(DiagnosticEngine& diag)
+    : m_diag(diag) {
+    pushScope(); // Global scope
+    registerBuiltins();
+}
+
+void SemanticAnalyzer::pushScope() {
+    m_currentScope = std::make_shared<Scope>(m_currentScope);
+}
+
+void SemanticAnalyzer::popScope() {
+    if (m_currentScope) {
+        m_currentScope = m_currentScope->getParent();
+    }
+}
+
+void SemanticAnalyzer::registerBuiltins() {
+    auto v = Type::makeVoid();
+    auto s = Type::makeString();
+    auto i = Type::makeInt();
+    auto f = Type::makeFloat();
+    auto b = Type::makeBool();
+    auto c = Type::makeChar();
+
+    // print overloads
+    m_functions["print"].push_back({"print", {s}, v, true, {}});
+    m_functions["print"].push_back({"print", {i}, v, true, {}});
+    m_functions["print"].push_back({"print", {f}, v, true, {}});
+    m_functions["print"].push_back({"print", {b}, v, true, {}});
+    m_functions["print"].push_back({"print", {c}, v, true, {}});
+
+    // println overloads
+    m_functions["println"].push_back({"println", {}, v, true, {}});
+    m_functions["println"].push_back({"println", {s}, v, true, {}});
+    m_functions["println"].push_back({"println", {i}, v, true, {}});
+    m_functions["println"].push_back({"println", {f}, v, true, {}});
+    m_functions["println"].push_back({"println", {b}, v, true, {}});
+    m_functions["println"].push_back({"println", {c}, v, true, {}});
+
+    // Show overloads (alias for println)
+    m_functions["Show"].push_back({"Show", {}, v, true, {}});
+    m_functions["Show"].push_back({"Show", {s}, v, true, {}});
+    m_functions["Show"].push_back({"Show", {i}, v, true, {}});
+    m_functions["Show"].push_back({"Show", {f}, v, true, {}});
+    m_functions["Show"].push_back({"Show", {b}, v, true, {}});
+    m_functions["Show"].push_back({"Show", {c}, v, true, {}});
+
+    // input
+    m_functions["input"].push_back({"input", {}, s, true, {}});
+}
+
+const FunctionSignature* SemanticAnalyzer::lookupFunction(const std::string& name,
+                                                         const std::vector<std::shared_ptr<Type>>& argTypes) const {
+    auto it = m_functions.find(name);
+    if (it == m_functions.end()) return nullptr;
+
+    for (const auto& sig : it->second) {
+        if (sig.paramTypes.size() != argTypes.size()) continue;
+        bool match = true;
+        for (size_t i = 0; i < argTypes.size(); ++i) {
+            if (*sig.paramTypes[i] != *argTypes[i]) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return &sig;
+    }
+    return nullptr;
+}
+
+const std::vector<FunctionSignature>* SemanticAnalyzer::lookupFunctionsByName(const std::string& name) const {
+    auto it = m_functions.find(name);
+    if (it == m_functions.end()) return nullptr;
+    return &it->second;
+}
+
+bool SemanticAnalyzer::analyze(Program& program) {
+    // Pass 1: Collect globals and function signatures
+    for (auto& globalVar : program.globals) {
+        globalVar->accept(*this);
+    }
+
+    for (auto& fn : program.functions) {
+        std::vector<std::shared_ptr<Type>> paramTypes;
+        for (const auto& p : fn->params) {
+            paramTypes.push_back(p.type);
+        }
+        // Check for duplicate function
+        if (lookupFunction(fn->name, paramTypes)) {
+            m_diag.error("E2001", "Function '" + fn->name + "' is already defined with these parameter types",
+                         fn->location, fn->name.length());
+        } else {
+            m_functions[fn->name].push_back({fn->name, paramTypes, fn->returnType, false, fn->location});
+        }
+    }
+
+    // Pass 2: Analyze function bodies
+    for (auto& fn : program.functions) {
+        fn->accept(*this);
+    }
+
+    return !m_diag.hasErrors();
+}
+
+void SemanticAnalyzer::visit(IntLiteralExpr& node) {
+    node.inferredType = Type::makeInt();
+}
+
+void SemanticAnalyzer::visit(FloatLiteralExpr& node) {
+    node.inferredType = Type::makeFloat();
+}
+
+void SemanticAnalyzer::visit(BoolLiteralExpr& node) {
+    node.inferredType = Type::makeBool();
+}
+
+void SemanticAnalyzer::visit(StringLiteralExpr& node) {
+    node.inferredType = Type::makeString();
+}
+
+void SemanticAnalyzer::visit(CharLiteralExpr& node) {
+    node.inferredType = Type::makeChar();
+}
+
+void SemanticAnalyzer::visit(IdentifierExpr& node) {
+    const VariableSymbol* sym = m_currentScope->lookupVariable(node.name);
+    if (!sym) {
+        m_diag.error("E0012", "undefined variable '" + node.name + "'",
+                     node.location, node.name.length(),
+                     "declare '" + node.name + "' before using it");
+        node.inferredType = Type::makeInt(); // Fallback to avoid cascade
+        return;
+    }
+    node.inferredType = sym->type;
+}
+
+void SemanticAnalyzer::visit(BinaryExpr& node) {
+    node.lhs->accept(*this);
+    node.rhs->accept(*this);
+
+    auto lt = node.lhs->inferredType;
+    auto rt = node.rhs->inferredType;
+
+    if (!lt || !rt) {
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    switch (node.op) {
+        case BinaryOp::Add:
+            if (lt->isInt() && rt->isInt()) {
+                node.inferredType = Type::makeInt();
+            } else if (lt->isFloat() && rt->isFloat()) {
+                node.inferredType = Type::makeFloat();
+            } else if (lt->isString() && rt->isString()) {
+                node.inferredType = Type::makeString();
+            } else {
+                m_diag.error("E0013", "cannot add " + lt->name + " and " + rt->name,
+                             node.location, 1);
+                node.inferredType = Type::makeInt();
+            }
+            break;
+
+        case BinaryOp::Sub:
+        case BinaryOp::Mul:
+        case BinaryOp::Div:
+        case BinaryOp::Mod:
+            if (lt->isInt() && rt->isInt()) {
+                node.inferredType = Type::makeInt();
+            } else if (lt->isFloat() && rt->isFloat()) {
+                node.inferredType = Type::makeFloat();
+            } else {
+                m_diag.error("E2002", "Operator '" + std::string(binaryOpToString(node.op)) + "' cannot be applied to " + lt->name + " and " + rt->name,
+                             node.location, 1);
+                node.inferredType = Type::makeInt();
+            }
+            break;
+
+        case BinaryOp::Equal:
+        case BinaryOp::NotEqual:
+            if (*lt != *rt) {
+                m_diag.error("E2003", "Cannot compare different types: " + lt->name + " and " + rt->name,
+                             node.location, 2);
+            }
+            node.inferredType = Type::makeBool();
+            break;
+
+        case BinaryOp::Less:
+        case BinaryOp::Greater:
+        case BinaryOp::LessEqual:
+        case BinaryOp::GreaterEqual:
+            if ((lt->isInt() && rt->isInt()) || (lt->isFloat() && rt->isFloat())) {
+                node.inferredType = Type::makeBool();
+            } else {
+                m_diag.error("E2004", "Comparison operator '" + std::string(binaryOpToString(node.op)) + "' requires numeric operands, got " + lt->name + " and " + rt->name,
+                             node.location, 1);
+                node.inferredType = Type::makeBool();
+            }
+            break;
+
+        case BinaryOp::And:
+        case BinaryOp::Or:
+            if (!lt->isBool() || !rt->isBool()) {
+                m_diag.error("E2005", "Logical operator '" + std::string(binaryOpToString(node.op)) + "' requires bool operands",
+                             node.location, 2);
+            }
+            node.inferredType = Type::makeBool();
+            break;
+    }
+}
+
+void SemanticAnalyzer::visit(UnaryExpr& node) {
+    node.operand->accept(*this);
+    auto t = node.operand->inferredType;
+    if (!t) {
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    if (node.op == UnaryOp::Neg) {
+        if (!t->isInt() && !t->isFloat()) {
+            m_diag.error("E2006", "Unary '-' cannot be applied to type " + t->name, node.location, 1);
+        }
+        node.inferredType = t;
+    } else if (node.op == UnaryOp::Not) {
+        if (!t->isBool()) {
+            m_diag.error("E2007", "Unary '!' cannot be applied to type " + t->name, node.location, 1);
+        }
+        node.inferredType = Type::makeBool();
+    }
+}
+
+void SemanticAnalyzer::visit(CallExpr& node) {
+    std::vector<std::shared_ptr<Type>> argTypes;
+    for (auto& arg : node.args) {
+        arg->accept(*this);
+        argTypes.push_back(arg->inferredType ? arg->inferredType : Type::makeInt());
+    }
+
+    const FunctionSignature* sig = lookupFunction(node.callee, argTypes);
+    if (!sig) {
+        auto fnList = lookupFunctionsByName(node.callee);
+        if (!fnList) {
+            m_diag.error("E2008", "Call to undefined function '" + node.callee + "'",
+                         node.location, node.callee.length(), "ensure the function is defined or imported");
+        } else {
+            m_diag.error("E2009", "No matching overload for function '" + node.callee + "' with provided arguments",
+                         node.location, node.callee.length());
+        }
+        node.inferredType = Type::makeVoid();
+        return;
+    }
+
+    node.inferredType = sig->returnType;
+}
+
+void SemanticAnalyzer::visit(AssignExpr& node) {
+    node.value->accept(*this);
+
+    const VariableSymbol* sym = m_currentScope->lookupVariable(node.name);
+    if (!sym) {
+        m_diag.error("E0012", "undefined variable '" + node.name + "'",
+                     node.location, node.name.length(),
+                     "declare '" + node.name + "' before assigning to it");
+        node.inferredType = node.value->inferredType;
+        return;
+    }
+
+    if (sym->isConst) {
+        m_diag.error("E2010", "Cannot reassign to constant '" + node.name + "'",
+                     node.location, node.name.length(), "variable was declared as 'const'");
+    }
+
+    if (node.value->inferredType && *sym->type != *node.value->inferredType) {
+        m_diag.error("E2011", "Cannot assign value of type " + node.value->inferredType->name + " to variable of type " + sym->type->name,
+                     node.location, node.name.length());
+    }
+
+    node.inferredType = sym->type;
+}
+
+void SemanticAnalyzer::visit(RangeExpr& node) {
+    node.start->accept(*this);
+    node.end->accept(*this);
+
+    if (node.start->inferredType && !node.start->inferredType->isInt()) {
+        m_diag.error("E2012", "Range start must be an integer", node.start->location, 1);
+    }
+    if (node.end->inferredType && !node.end->inferredType->isInt()) {
+        m_diag.error("E2013", "Range end must be an integer", node.end->location, 1);
+    }
+
+    node.inferredType = Type::makeInt();
+}
+
+void SemanticAnalyzer::visit(BlockStmt& node) {
+    pushScope();
+    for (auto& s : node.statements) {
+        s->accept(*this);
+    }
+    popScope();
+}
+
+void SemanticAnalyzer::visit(VarDeclStmt& node) {
+    std::shared_ptr<Type> varType = node.declaredType;
+
+    if (node.initializer) {
+        node.initializer->accept(*this);
+        auto initType = node.initializer->inferredType;
+
+        if (varType) {
+            if (initType && *varType != *initType) {
+                m_diag.error("E2014", "Type mismatch in variable declaration: declared " + varType->name + " but initialized with " + initType->name,
+                             node.location, node.name.length());
+            }
+        } else {
+            // Inferred type
+            varType = initType ? initType : Type::makeInt();
+        }
+    } else {
+        if (!varType) {
+            m_diag.error("E2015", "Variable '" + node.name + "' must have a type annotation or an initializer",
+                         node.location, node.name.length());
+            varType = Type::makeInt();
+        }
+    }
+
+    VariableSymbol sym{node.name, varType, node.isConst, node.initializer != nullptr, node.location};
+    if (!m_currentScope->defineVariable(sym)) {
+        m_diag.error("E2016", "Variable '" + node.name + "' is already declared in this scope",
+                     node.location, node.name.length());
+    }
+}
+
+void SemanticAnalyzer::visit(ExprStmt& node) {
+    if (node.expr) {
+        node.expr->accept(*this);
+    }
+}
+
+void SemanticAnalyzer::visit(IfStmt& node) {
+    node.condition->accept(*this);
+    if (node.condition->inferredType && !node.condition->inferredType->isBool()) {
+        m_diag.error("E2017", "if condition must be a boolean expression, got " + node.condition->inferredType->name,
+                     node.condition->location, 1);
+    }
+
+    if (node.thenBlock) {
+        node.thenBlock->accept(*this);
+    }
+    if (node.elseBlock) {
+        node.elseBlock->accept(*this);
+    }
+}
+
+void SemanticAnalyzer::visit(WhileStmt& node) {
+    node.condition->accept(*this);
+    if (node.condition->inferredType && !node.condition->inferredType->isBool()) {
+        m_diag.error("E2018", "while condition must be a boolean expression, got " + node.condition->inferredType->name,
+                     node.condition->location, 1);
+    }
+
+    if (node.body) {
+        node.body->accept(*this);
+    }
+}
+
+void SemanticAnalyzer::visit(ForStmt& node) {
+    if (node.range) {
+        node.range->accept(*this);
+    }
+
+    pushScope();
+    // Define iterator variable in the loop scope
+    VariableSymbol iterSym{node.iteratorName, Type::makeInt(), false, true, node.location};
+    m_currentScope->defineVariable(iterSym);
+
+    if (node.body) {
+        // Visit body statements without an extra nested scope
+        for (auto& s : node.body->statements) {
+            s->accept(*this);
+        }
+    }
+    popScope();
+}
+
+void SemanticAnalyzer::visit(ReturnStmt& node) {
+    if (!m_currentFunction) {
+        m_diag.error("E2019", "Return statement outside of function", node.location, 6);
+        return;
+    }
+
+    auto expected = m_currentFunction->returnType;
+    if (node.value) {
+        node.value->accept(*this);
+        auto got = node.value->inferredType;
+        if (expected->isVoid()) {
+            m_diag.error("E2020", "Void function '" + m_currentFunction->name + "' should not return a value",
+                         node.location, 6);
+        } else if (got && *expected != *got) {
+            m_diag.error("E2021", "Mismatched return type: expected " + expected->name + ", got " + got->name,
+                         node.location, 6);
+        }
+    } else {
+        if (!expected->isVoid()) {
+            m_diag.error("E2022", "Non-void function '" + m_currentFunction->name + "' must return a value of type " + expected->name,
+                         node.location, 6);
+        }
+    }
+}
+
+void SemanticAnalyzer::visit(FunctionDecl& node) {
+    m_currentFunction = &node;
+    pushScope();
+
+    for (const auto& param : node.params) {
+        VariableSymbol sym{param.name, param.type, false, true, param.location};
+        if (!m_currentScope->defineVariable(sym)) {
+            m_diag.error("E2023", "Duplicate parameter name '" + param.name + "' in function '" + node.name + "'",
+                         param.location, param.name.length());
+        }
+    }
+
+    if (node.body) {
+        // Statements in function body
+        for (auto& s : node.body->statements) {
+            s->accept(*this);
+        }
+    }
+
+    popScope();
+    m_currentFunction = nullptr;
+}
+
+void SemanticAnalyzer::visit(Program& node) {
+    (void)node;
+    // Handled in analyze()
+}
+
+} // namespace ipar

@@ -1,0 +1,496 @@
+#include "ipar/parser/Parser.h"
+
+namespace ipar {
+
+Parser::Parser(std::vector<Token> tokens, DiagnosticEngine& diag)
+    : m_tokens(std::move(tokens)), m_diag(diag) {}
+
+const Token& Parser::peek() const {
+    return m_tokens[m_current];
+}
+
+const Token& Parser::previous() const {
+    return m_tokens[m_current - 1];
+}
+
+bool Parser::isAtEnd() const {
+    return peek().type == TokenType::Eof;
+}
+
+const Token& Parser::advance() {
+    if (!isAtEnd()) m_current++;
+    return previous();
+}
+
+bool Parser::check(TokenType type) const {
+    if (isAtEnd()) return false;
+    return peek().type == type;
+}
+
+bool Parser::match(TokenType type) {
+    if (check(type)) {
+        advance();
+        return true;
+    }
+    return false;
+}
+
+bool Parser::match(std::initializer_list<TokenType> types) {
+    for (auto type : types) {
+        if (check(type)) {
+            advance();
+            return true;
+        }
+    }
+    return false;
+}
+
+const Token& Parser::consume(TokenType type, const std::string& message, const std::string& help) {
+    if (check(type)) return advance();
+    const Token& tok = peek();
+    m_diag.error("E1001", message, tok.location, tok.length(), help);
+    return tok;
+}
+
+void Parser::synchronize() {
+    advance();
+    while (!isAtEnd()) {
+        if (previous().type == TokenType::Semicolon) return;
+        switch (peek().type) {
+            case TokenType::KwFn:
+            case TokenType::KwLet:
+            case TokenType::KwConst:
+            case TokenType::KwIf:
+            case TokenType::KwWhile:
+            case TokenType::KwFor:
+            case TokenType::KwReturn:
+                return;
+            default:
+                break;
+        }
+        advance();
+    }
+}
+
+std::shared_ptr<Type> Parser::parseType() {
+    if (match(TokenType::KwInt)) return Type::makeInt();
+    if (match(TokenType::KwFloat)) return Type::makeFloat();
+    if (match(TokenType::KwBool)) return Type::makeBool();
+    if (match(TokenType::KwString)) return Type::makeString();
+    if (match(TokenType::KwChar)) return Type::makeChar();
+    if (match(TokenType::KwVoid)) return Type::makeVoid();
+
+    if (match(TokenType::Identifier)) {
+        return std::make_shared<Type>(TypeKind::Custom, previous().lexeme);
+    }
+
+    const Token& tok = peek();
+    m_diag.error("E1002", "Expected type name, found '" + tok.lexeme + "'", tok.location, tok.length(),
+                 "supported types: int, float, bool, string, char, void");
+    return nullptr;
+}
+
+std::unique_ptr<FunctionDecl> Parser::parseFunction() {
+    SourceLocation loc = previous().location; // 'fn' token location
+    const Token& nameTok = consume(TokenType::Identifier, "Expected function name after 'fn'");
+    std::string name = nameTok.lexeme;
+
+    consume(TokenType::LParen, "Expected '(' after function name", "e.g. fn " + name + "()");
+
+    std::vector<FunctionParam> params;
+    if (!check(TokenType::RParen)) {
+        do {
+            const Token& paramNameTok = consume(TokenType::Identifier, "Expected parameter name");
+            consume(TokenType::Colon, "Expected ':' after parameter name '" + paramNameTok.lexeme + "'",
+                    "e.g. " + paramNameTok.lexeme + ": int");
+            auto paramType = parseType();
+            params.push_back({paramNameTok.lexeme, paramType, paramNameTok.location});
+        } while (match(TokenType::Comma));
+    }
+    consume(TokenType::RParen, "Expected ')' after parameter list");
+
+    std::shared_ptr<Type> returnType = Type::makeVoid();
+    if (match(TokenType::Arrow)) {
+        returnType = parseType();
+    }
+
+    consume(TokenType::LBrace, "Expected '{' to start function body");
+    auto body = parseBlock();
+
+    return std::make_unique<FunctionDecl>(name, std::move(params), returnType, std::move(body), loc);
+}
+
+std::unique_ptr<VarDeclStmt> Parser::parseVarDecl(bool isConst) {
+    SourceLocation loc = previous().location;
+    const Token& nameTok = consume(TokenType::Identifier, "Expected variable name");
+    std::string name = nameTok.lexeme;
+
+    std::shared_ptr<Type> declaredType = nullptr;
+    if (match(TokenType::Colon)) {
+        declaredType = parseType();
+    }
+
+    std::unique_ptr<Expr> initializer = nullptr;
+    if (match(TokenType::Equal)) {
+        initializer = parseExpression();
+    } else if (isConst) {
+        m_diag.error("E1003", "Constant '" + name + "' must have an initializer", loc, name.length(),
+                     "e.g. const " + name + " = <value>;");
+    }
+
+    if (match(TokenType::Semicolon)) {
+        // consumed
+    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
+        // Semicolon is recommended, consume or warn
+        consume(TokenType::Semicolon, "Expected ';' after variable declaration");
+    }
+
+    return std::make_unique<VarDeclStmt>(isConst, name, declaredType, std::move(initializer), loc);
+}
+
+std::unique_ptr<BlockStmt> Parser::parseBlock() {
+    SourceLocation loc = previous().location;
+    auto block = std::make_unique<BlockStmt>(loc);
+
+    while (!check(TokenType::RBrace) && !isAtEnd()) {
+        auto stmt = parseStatement();
+        if (stmt) {
+            block->statements.push_back(std::move(stmt));
+        }
+    }
+
+    consume(TokenType::RBrace, "Expected '}' after block");
+    return block;
+}
+
+std::unique_ptr<Stmt> Parser::parseIfStatement() {
+    SourceLocation loc = previous().location; // 'if'
+    auto condition = parseExpression();
+
+    consume(TokenType::LBrace, "Expected '{' after if condition");
+    auto thenBlock = parseBlock();
+
+    std::unique_ptr<Stmt> elseBlock = nullptr;
+    if (match(TokenType::KwElse)) {
+        if (match(TokenType::KwIf)) {
+            elseBlock = parseIfStatement();
+        } else {
+            consume(TokenType::LBrace, "Expected '{' after else");
+            elseBlock = parseBlock();
+        }
+    }
+
+    return std::make_unique<IfStmt>(std::move(condition), std::move(thenBlock), std::move(elseBlock), loc);
+}
+
+std::unique_ptr<Stmt> Parser::parseWhileStatement() {
+    SourceLocation loc = previous().location; // 'while'
+    auto condition = parseExpression();
+
+    consume(TokenType::LBrace, "Expected '{' after while condition");
+    auto body = parseBlock();
+
+    return std::make_unique<WhileStmt>(std::move(condition), std::move(body), loc);
+}
+
+std::unique_ptr<Stmt> Parser::parseForStatement() {
+    SourceLocation loc = previous().location; // 'for'
+    const Token& iterTok = consume(TokenType::Identifier, "Expected iterator variable name");
+    std::string iterName = iterTok.lexeme;
+
+    consume(TokenType::KwIn, "Expected 'in' after iterator variable", "e.g. for " + iterName + " in 0..10");
+
+    auto rangeExpr = parseRange();
+    RangeExpr* r = dynamic_cast<RangeExpr*>(rangeExpr.get());
+    if (!r) {
+        m_diag.error("E1004", "Expected range expression 'start..end' in for loop", loc, 1);
+    }
+    std::unique_ptr<RangeExpr> range(static_cast<RangeExpr*>(rangeExpr.release()));
+
+    consume(TokenType::LBrace, "Expected '{' after for loop header");
+    auto body = parseBlock();
+
+    return std::make_unique<ForStmt>(iterName, std::move(range), std::move(body), loc);
+}
+
+std::unique_ptr<Stmt> Parser::parseReturnStatement() {
+    SourceLocation loc = previous().location; // 'return'
+    std::unique_ptr<Expr> val = nullptr;
+
+    if (!check(TokenType::Semicolon) && !check(TokenType::RBrace) && !isAtEnd()) {
+        val = parseExpression();
+    }
+
+    if (match(TokenType::Semicolon)) {
+        // consumed
+    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
+        consume(TokenType::Semicolon, "Expected ';' after return value");
+    }
+
+    return std::make_unique<ReturnStmt>(std::move(val), loc);
+}
+
+std::unique_ptr<Stmt> Parser::parseExpressionStatement() {
+    SourceLocation loc = peek().location;
+    auto expr = parseExpression();
+
+    if (match(TokenType::Semicolon)) {
+        // consumed
+    } else if (!check(TokenType::RBrace) && !isAtEnd()) {
+        // allow semicolon or auto-terminated at block end
+    }
+
+    return std::make_unique<ExprStmt>(std::move(expr), loc);
+}
+
+std::unique_ptr<Stmt> Parser::parseStatement() {
+    if (match(TokenType::KwLet)) {
+        return parseVarDecl(false);
+    }
+    if (match(TokenType::KwConst)) {
+        return parseVarDecl(true);
+    }
+    if (match(TokenType::KwIf)) {
+        return parseIfStatement();
+    }
+    if (match(TokenType::KwWhile)) {
+        return parseWhileStatement();
+    }
+    if (match(TokenType::KwFor)) {
+        return parseForStatement();
+    }
+    if (match(TokenType::KwReturn)) {
+        return parseReturnStatement();
+    }
+    if (match(TokenType::LBrace)) {
+        return parseBlock();
+    }
+
+    return parseExpressionStatement();
+}
+
+std::unique_ptr<Program> Parser::parseProgram() {
+    auto prog = std::make_unique<Program>(peek().location);
+
+    while (!isAtEnd()) {
+        if (match(TokenType::KwFn)) {
+            auto fn = parseFunction();
+            if (fn) {
+                prog->functions.push_back(std::move(fn));
+            }
+        } else if (match(TokenType::KwLet)) {
+            auto var = parseVarDecl(false);
+            if (var) {
+                prog->globals.push_back(std::move(var));
+            }
+        } else if (match(TokenType::KwConst)) {
+            auto var = parseVarDecl(true);
+            if (var) {
+                prog->globals.push_back(std::move(var));
+            }
+        } else {
+            const Token& tok = peek();
+            m_diag.error("E1005", "Unexpected token '" + tok.lexeme + "' at top level", tok.location, tok.length(),
+                         "top-level declarations must be functions ('fn') or variables ('let' / 'const')");
+            synchronize();
+        }
+    }
+
+    return prog;
+}
+
+// Expressions
+std::unique_ptr<Expr> Parser::parseExpression() {
+    return parseAssignment();
+}
+
+std::unique_ptr<Expr> Parser::parseAssignment() {
+    auto expr = parseLogicalOr();
+
+    if (match(TokenType::Equal)) {
+        SourceLocation loc = previous().location;
+        auto value = parseAssignment();
+
+        IdentifierExpr* id = dynamic_cast<IdentifierExpr*>(expr.get());
+        if (id) {
+            return std::make_unique<AssignExpr>(id->name, std::move(value), loc);
+        }
+
+        m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable identifier");
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseLogicalOr() {
+    auto expr = parseLogicalAnd();
+
+    while (match(TokenType::PipePipe)) {
+        SourceLocation loc = previous().location;
+        auto rhs = parseLogicalAnd();
+        expr = std::make_unique<BinaryExpr>(BinaryOp::Or, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseLogicalAnd() {
+    auto expr = parseEquality();
+
+    while (match(TokenType::AmpAmp)) {
+        SourceLocation loc = previous().location;
+        auto rhs = parseEquality();
+        expr = std::make_unique<BinaryExpr>(BinaryOp::And, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseEquality() {
+    auto expr = parseComparison();
+
+    while (match({TokenType::EqualEqual, TokenType::NotEqual})) {
+        TokenType opTok = previous().type;
+        SourceLocation loc = previous().location;
+        BinaryOp op = (opTok == TokenType::EqualEqual) ? BinaryOp::Equal : BinaryOp::NotEqual;
+        auto rhs = parseComparison();
+        expr = std::make_unique<BinaryExpr>(op, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseComparison() {
+    auto expr = parseRange();
+
+    while (match({TokenType::Less, TokenType::Greater, TokenType::LessEqual, TokenType::GreaterEqual})) {
+        TokenType opTok = previous().type;
+        SourceLocation loc = previous().location;
+        BinaryOp op;
+        switch (opTok) {
+            case TokenType::Less: op = BinaryOp::Less; break;
+            case TokenType::Greater: op = BinaryOp::Greater; break;
+            case TokenType::LessEqual: op = BinaryOp::LessEqual; break;
+            case TokenType::GreaterEqual: op = BinaryOp::GreaterEqual; break;
+            default: op = BinaryOp::Equal; break;
+        }
+        auto rhs = parseRange();
+        expr = std::make_unique<BinaryExpr>(op, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseRange() {
+    auto expr = parseTerm();
+
+    if (match(TokenType::DotDot)) {
+        SourceLocation loc = previous().location;
+        auto rhs = parseTerm();
+        return std::make_unique<RangeExpr>(std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseTerm() {
+    auto expr = parseFactor();
+
+    while (match({TokenType::Plus, TokenType::Minus})) {
+        TokenType opTok = previous().type;
+        SourceLocation loc = previous().location;
+        BinaryOp op = (opTok == TokenType::Plus) ? BinaryOp::Add : BinaryOp::Sub;
+        auto rhs = parseFactor();
+        expr = std::make_unique<BinaryExpr>(op, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseFactor() {
+    auto expr = parseUnary();
+
+    while (match({TokenType::Star, TokenType::Slash, TokenType::Percent})) {
+        TokenType opTok = previous().type;
+        SourceLocation loc = previous().location;
+        BinaryOp op;
+        switch (opTok) {
+            case TokenType::Star: op = BinaryOp::Mul; break;
+            case TokenType::Slash: op = BinaryOp::Div; break;
+            case TokenType::Percent: op = BinaryOp::Mod; break;
+            default: op = BinaryOp::Mul; break;
+        }
+        auto rhs = parseUnary();
+        expr = std::make_unique<BinaryExpr>(op, std::move(expr), std::move(rhs), loc);
+    }
+
+    return expr;
+}
+
+std::unique_ptr<Expr> Parser::parseUnary() {
+    if (match(TokenType::Minus)) {
+        SourceLocation loc = previous().location;
+        auto opnd = parseUnary();
+        return std::make_unique<UnaryExpr>(UnaryOp::Neg, std::move(opnd), loc);
+    }
+    if (match(TokenType::Exclamation)) {
+        SourceLocation loc = previous().location;
+        auto opnd = parseUnary();
+        return std::make_unique<UnaryExpr>(UnaryOp::Not, std::move(opnd), loc);
+    }
+
+    return parsePrimary();
+}
+
+std::unique_ptr<Expr> Parser::parsePrimary() {
+    if (match(TokenType::IntLiteral)) {
+        return std::make_unique<IntLiteralExpr>(previous().intValue, previous().location);
+    }
+    if (match(TokenType::FloatLiteral)) {
+        return std::make_unique<FloatLiteralExpr>(previous().floatValue, previous().location);
+    }
+    if (match(TokenType::KwTrue)) {
+        return std::make_unique<BoolLiteralExpr>(true, previous().location);
+    }
+    if (match(TokenType::KwFalse)) {
+        return std::make_unique<BoolLiteralExpr>(false, previous().location);
+    }
+    if (match(TokenType::StringLiteral)) {
+        return std::make_unique<StringLiteralExpr>(previous().stringValue, previous().location);
+    }
+    if (match(TokenType::CharLiteral)) {
+        return std::make_unique<CharLiteralExpr>(previous().charValue, previous().location);
+    }
+
+    if (match(TokenType::Identifier)) {
+        std::string name = previous().lexeme;
+        SourceLocation loc = previous().location;
+
+        // Check if function call
+        if (match(TokenType::LParen)) {
+            std::vector<std::unique_ptr<Expr>> args;
+            if (!check(TokenType::RParen)) {
+                do {
+                    args.push_back(parseExpression());
+                } while (match(TokenType::Comma));
+            }
+            consume(TokenType::RParen, "Expected ')' after function arguments");
+            return std::make_unique<CallExpr>(name, std::move(args), loc);
+        }
+
+        return std::make_unique<IdentifierExpr>(name, loc);
+    }
+
+    if (match(TokenType::LParen)) {
+        auto expr = parseExpression();
+        consume(TokenType::RParen, "Expected ')' after expression");
+        return expr;
+    }
+
+    const Token& tok = peek();
+    m_diag.error("E1007", "Expected expression, found '" + tok.lexeme + "'", tok.location, tok.length());
+    advance(); // recover
+    return std::make_unique<IntLiteralExpr>(0, tok.location);
+}
+
+} // namespace ipar

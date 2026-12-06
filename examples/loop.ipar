@@ -1,0 +1,15 @@
+fn main() {
+    let count = 0;
+    while count < 5 {
+        count = count + 1;
+    }
+    print("While count: ");
+    println(count);
+
+    print("For loop: ");
+    for i in 0..5 {
+        print(i);
+        print(" ");
+    }
+    println();
+}

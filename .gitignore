@@ -1,0 +1,25 @@
+# Binaries and build artifacts
+bin/
+build/
+dist/
+*.o
+*.a
+*.s
+*.dSYM/
+*.tmp
+*.egg-info/
+
+# Executables
+hello
+add_demo
+cond_demo
+math_demo
+loop_demo
+
+# macOS
+.DS_Store
+._*
+
+# Virtualenvs (legacy)
+.venv/
+venv/

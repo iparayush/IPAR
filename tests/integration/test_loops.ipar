@@ -1,0 +1,15 @@
+fn main() {
+    let sum = 0;
+    for i in 1..6 {
+        sum = sum + i;
+    }
+    println(sum);
+
+    let k = 10;
+    while k > 7 {
+        print(k);
+        print(" ");
+        k = k - 1;
+    }
+    println();
+}

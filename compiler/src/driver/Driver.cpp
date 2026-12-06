@@ -1,0 +1,537 @@
+#include "ipar/driver/Driver.h"
+#include "ipar/diagnostics/Diagnostic.h"
+#include "ipar/lexer/Lexer.h"
+#include "ipar/parser/Parser.h"
+#include "ipar/semantic/SemanticAnalyzer.h"
+#include "ipar/ir/IRGenerator.h"
+#include "ipar/codegen/llvm/LLVMIRCodeGen.h"
+#include "ipar/codegen/arm64/ARM64CodeGen.h"
+#include "ipar/codegen/arm64/ARM64AsmEmitter.h"
+#include "ipar/object/AssemblerDriver.h"
+#include "ipar/linker/Linker.h"
+
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
+
+#if defined(_WIN32)
+#include <process.h>
+#include <windows.h>
+#define ipar_getpid _getpid
+#else
+#include <sys/wait.h>
+#include <unistd.h>
+#define ipar_getpid getpid
+#endif
+
+namespace fs = std::filesystem;
+
+namespace ipar {
+
+namespace {
+
+bool checkToolVersion(const std::string& cmd, std::string& firstLine) {
+#if defined(_WIN32)
+    std::string fullCmd = cmd + " 2>nul";
+    FILE* pipe = _popen(fullCmd.c_str(), "r");
+#else
+    std::string fullCmd = cmd + " 2>/dev/null";
+    FILE* pipe = popen(fullCmd.c_str(), "r");
+#endif
+    if (!pipe) return false;
+
+    std::array<char, 256> buf;
+    std::string output;
+    while (fgets(buf.data(), static_cast<int>(buf.size()), pipe) != nullptr) {
+        output += buf.data();
+    }
+#if defined(_WIN32)
+    int rc = _pclose(pipe);
+#else
+    int rc = pclose(pipe);
+#endif
+    if (rc != 0 || output.empty()) return false;
+
+    auto nl = output.find('\n');
+    firstLine = (nl == std::string::npos) ? output : output.substr(0, nl);
+    while (!firstLine.empty() && (firstLine.back() == '\r' || firstLine.back() == '\n')) {
+        firstLine.pop_back();
+    }
+    return true;
+}
+
+std::string executableExtension() {
+#if defined(_WIN32)
+    return ".exe";
+#else
+    return "";
+#endif
+}
+
+} // namespace
+
+std::string Driver::detectHostTarget() {
+#if defined(__APPLE__)
+  #if defined(__aarch64__) || defined(__arm64__)
+    return "arm64-apple-darwin";
+  #else
+    return "x86_64-apple-darwin";
+  #endif
+#elif defined(_WIN32)
+  #if defined(__aarch64__) || defined(_M_ARM64)
+    return "aarch64-w64-mingw32";
+  #else
+    return "x86_64-w64-mingw32";
+  #endif
+#else
+  #if defined(__aarch64__)
+    return "aarch64-unknown-linux-gnu";
+  #else
+    return "x86_64-pc-linux-gnu";
+  #endif
+#endif
+}
+
+void Driver::printHelp() {
+    std::cout << "\033[1mIPAR Programming Language Compiler (iparc)\033[0m\n\n"
+              << "USAGE:\n"
+              << "    iparc <COMMAND> [OPTIONS] <input.ipar>\n\n"
+              << "COMMANDS:\n"
+              << "    build <file>       Compile IPAR source to a native executable\n"
+              << "    run <file>         Compile and immediately run the program\n"
+              << "    check <file>       Perform lexing, parsing, and type checking\n"
+              << "    emit-ir <file>     Output IPAR intermediate representation (IR)\n"
+              << "    emit-llvm <file>   Output LLVM intermediate representation (.ll)\n"
+              << "    emit-asm <file>    Output target ARM64 assembly\n"
+              << "    emit-obj <file>    Output native relocatable object file (.o)\n"
+              << "    doctor             Inspect toolchain, LLVM/Clang, and runtime health\n"
+              << "    version            Print compiler version\n"
+              << "    help               Print this help message\n\n"
+              << "OPTIONS:\n"
+              << "    -o, --output <file>        Specify output file name\n"
+              << "    --backend <llvm|arm64>     Select codegen backend (default: llvm)\n"
+              << "    --target <triple>          Target triple (default: " << detectHostTarget() << ")\n"
+              << "    --debug                    Include debug information (-O0 -g)\n"
+              << "    --release                  Build in release mode (-O2, default)\n"
+              << "    --verbose                  Enable verbose compiler output\n"
+              << "    -h, --help                 Show help information\n"
+              << "    -v, --version              Show version information\n\n"
+              << "EXAMPLES:\n"
+              << "    iparc build hello.ipar -o hello\n"
+              << "    iparc run hello.ipar\n"
+              << "    iparc check main.ipar\n"
+              << "    iparc emit-llvm main.ipar\n"
+              << "    iparc doctor\n";
+}
+
+void Driver::printVersion() {
+    std::cout << "iparc version 1.1.0-dev (" << detectHostTarget() << ")\n"
+              << "IPAR Native Systems Programming Language Compiler (LLVM + Native ARM64)\n";
+}
+
+std::string Driver::findRuntimeLib() {
+    const char* envPath = std::getenv("IPAR_RUNTIME");
+    if (envPath && fs::exists(envPath)) {
+        return envPath;
+    }
+
+    std::vector<std::string> candidates;
+
+#if defined(__APPLE__)
+    char exeBuf[1024];
+    uint32_t bufSize = sizeof(exeBuf);
+    if (_NSGetExecutablePath(exeBuf, &bufSize) == 0) {
+        fs::path exeDir = fs::path(exeBuf).parent_path();
+        candidates.push_back((exeDir / "../lib/libipar_runtime.a").string());
+        candidates.push_back((exeDir / "../lib/ipar/libipar_runtime.a").string());
+        candidates.push_back((exeDir / "../runtime/libipar_runtime.a").string());
+    }
+#elif defined(_WIN32)
+    char exeBuf[MAX_PATH];
+    if (GetModuleFileNameA(nullptr, exeBuf, MAX_PATH) > 0) {
+        fs::path exeDir = fs::path(exeBuf).parent_path();
+        candidates.push_back((exeDir / "../lib/libipar_runtime.a").string());
+        candidates.push_back((exeDir / "../runtime/libipar_runtime.a").string());
+    }
+#else
+    std::error_code ec;
+    fs::path exeSelf = fs::read_symlink("/proc/self/exe", ec);
+    if (!ec) {
+        fs::path exeDir = exeSelf.parent_path();
+        candidates.push_back((exeDir / "../lib/libipar_runtime.a").string());
+        candidates.push_back((exeDir / "../lib/ipar/libipar_runtime.a").string());
+        candidates.push_back((exeDir / "../runtime/libipar_runtime.a").string());
+    }
+#endif
+
+    const char* home = std::getenv("HOME");
+    if (home) {
+        candidates.push_back(std::string(home) + "/.local/lib/libipar_runtime.a");
+        candidates.push_back(std::string(home) + "/.local/lib/ipar/libipar_runtime.a");
+    }
+
+    candidates.push_back("/usr/local/lib/libipar_runtime.a");
+    candidates.push_back("/usr/local/lib/ipar/libipar_runtime.a");
+    candidates.push_back("runtime/libipar_runtime.a");
+    candidates.push_back("../runtime/libipar_runtime.a");
+
+    for (const auto& path : candidates) {
+        if (fs::exists(path)) {
+            std::error_code ec;
+            fs::path resolved = fs::canonical(path, ec);
+            return ec ? path : resolved.string();
+        }
+    }
+
+    return "runtime/libipar_runtime.a";
+}
+
+int Driver::runDoctor() {
+    std::cout << "\033[1mIPAR Toolchain Doctor\033[0m\n";
+    std::cout << "  Host target:      " << detectHostTarget() << "\n";
+
+    bool healthy = true;
+    std::string ver;
+
+    if (checkToolVersion("clang --version", ver)) {
+        std::cout << "  [OK]   clang:     " << ver << "\n";
+    } else {
+        std::cout << "  [FAIL] clang:     not found in PATH (required for LLVM IR lowering & linking)\n";
+        healthy = false;
+    }
+
+    if (checkToolVersion("clang++ --version", ver)) {
+        std::cout << "  [OK]   clang++:   " << ver << "\n";
+    } else {
+        std::cout << "  [WARN] clang++:   not found in PATH\n";
+    }
+
+    std::string rtPath = findRuntimeLib();
+    if (fs::exists(rtPath)) {
+        std::cout << "  [OK]   runtime:   " << rtPath << "\n";
+    } else {
+        std::cout << "  [FAIL] runtime:   libipar_runtime.a not found (expected at " << rtPath << ")\n";
+        healthy = false;
+    }
+
+    if (checkToolVersion("cmake --version", ver)) {
+        std::cout << "  [OK]   cmake:     " << ver << "\n";
+    } else {
+        std::cout << "  [INFO] cmake:     not installed (optional; Make build works)\n";
+    }
+
+    if (checkToolVersion("llvm-config --version", ver)) {
+        std::cout << "  [OK]   llvm-cfg:  " << ver << " (system LLVM C++ API available)\n";
+    } else {
+        std::cout << "  [INFO] llvm-cfg:  not installed (using Clang LLVM IR lowering)\n";
+    }
+
+    std::cout << (healthy ? "\nStatus: Ready to compile native IPAR binaries.\n"
+                          : "\nStatus: Missing required toolchain components.\n");
+    return healthy ? 0 : 1;
+}
+
+DriverOptions Driver::parseArgs(int argc, char* argv[]) {
+    DriverOptions opts;
+    opts.target = detectHostTarget();
+
+    if (argc < 2) {
+        opts.command = DriverCommand::Help;
+        return opts;
+    }
+
+    std::string firstArg = argv[1];
+    if (firstArg == "help" || firstArg == "-h" || firstArg == "--help") {
+        opts.command = DriverCommand::Help;
+        return opts;
+    }
+    if (firstArg == "version" || firstArg == "-v" || firstArg == "--version") {
+        opts.command = DriverCommand::Version;
+        return opts;
+    }
+    if (firstArg == "doctor") {
+        opts.command = DriverCommand::Doctor;
+        return opts;
+    }
+
+    int fileArgIndex = 2;
+    if (firstArg == "build") {
+        opts.command = DriverCommand::Build;
+    } else if (firstArg == "run") {
+        opts.command = DriverCommand::Run;
+    } else if (firstArg == "check") {
+        opts.command = DriverCommand::Check;
+    } else if (firstArg == "emit-ir" || firstArg == "--emit-ir") {
+        opts.command = DriverCommand::EmitIR;
+    } else if (firstArg == "emit-llvm" || firstArg == "--emit-llvm") {
+        opts.command = DriverCommand::EmitLLVM;
+    } else if (firstArg == "emit-asm" || firstArg == "--emit-asm") {
+        opts.command = DriverCommand::EmitAsm;
+    } else if (firstArg == "emit-obj" || firstArg == "--emit-obj") {
+        opts.command = DriverCommand::EmitObj;
+    } else {
+        opts.command = DriverCommand::Build;
+        fileArgIndex = 1;
+    }
+
+    for (int i = fileArgIndex; i < argc; ++i) {
+        std::string arg = argv[i];
+        if ((arg == "-o" || arg == "--output") && i + 1 < argc) {
+            opts.outputFile = argv[++i];
+        } else if (arg == "--target" && i + 1 < argc) {
+            opts.target = argv[++i];
+        } else if (arg == "--backend" && i + 1 < argc) {
+            std::string b = argv[++i];
+            if (b == "arm64") {
+                opts.backend = BackendKind::ARM64;
+            } else {
+                opts.backend = BackendKind::LLVM;
+            }
+        } else if (arg.rfind("--backend=", 0) == 0) {
+            std::string b = arg.substr(10);
+            if (b == "arm64") {
+                opts.backend = BackendKind::ARM64;
+            } else {
+                opts.backend = BackendKind::LLVM;
+            }
+        } else if (arg == "--emit-ir") {
+            opts.command = DriverCommand::EmitIR;
+        } else if (arg == "--emit-llvm") {
+            opts.command = DriverCommand::EmitLLVM;
+        } else if (arg == "--emit-asm") {
+            opts.command = DriverCommand::EmitAsm;
+        } else if (arg == "--emit-obj") {
+            opts.command = DriverCommand::EmitObj;
+        } else if (arg == "--debug") {
+            opts.isDebug = true;
+            opts.isRelease = false;
+        } else if (arg == "--release") {
+            opts.isRelease = true;
+            opts.isDebug = false;
+        } else if (arg == "--verbose") {
+            opts.isVerbose = true;
+        } else if (arg == "-h" || arg == "--help") {
+            opts.command = DriverCommand::Help;
+            return opts;
+        } else if (arg == "-v" || arg == "--version") {
+            opts.command = DriverCommand::Version;
+            return opts;
+        } else if (arg.rfind("-", 0) != 0) {
+            opts.inputFile = arg;
+        }
+    }
+
+    return opts;
+}
+
+int Driver::run(int argc, char* argv[]) {
+    DriverOptions opts = parseArgs(argc, argv);
+
+    if (opts.command == DriverCommand::Help) {
+        printHelp();
+        return 0;
+    }
+
+    if (opts.command == DriverCommand::Version) {
+        printVersion();
+        return 0;
+    }
+
+    if (opts.command == DriverCommand::Doctor) {
+        return runDoctor();
+    }
+
+    if (opts.inputFile.empty()) {
+        std::cerr << "\033[1;31merror:\033[0m No input file specified.\n"
+                  << "Run 'iparc help' for usage.\n";
+        return 1;
+    }
+
+    std::ifstream file(opts.inputFile);
+    if (!file.is_open()) {
+        std::cerr << "\033[1;31merror:\033[0m Could not open input file: " << opts.inputFile << "\n";
+        return 1;
+    }
+
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    std::string source = buffer.str();
+    file.close();
+
+    DiagnosticEngine diag(source, opts.inputFile);
+
+    // 1. Lexing
+    Lexer lexer(source, opts.inputFile, diag);
+    auto tokens = lexer.tokenizeAll();
+    if (diag.hasErrors()) {
+        diag.printAll();
+        return 1;
+    }
+
+    // 2. Parsing
+    Parser parser(std::move(tokens), diag);
+    auto program = parser.parseProgram();
+    if (diag.hasErrors() || !program) {
+        diag.printAll();
+        return 1;
+    }
+
+    // 3. Semantic Analysis
+    SemanticAnalyzer sema(diag);
+    if (!sema.analyze(*program) || diag.hasErrors()) {
+        diag.printAll();
+        return 1;
+    }
+
+    if (opts.command == DriverCommand::Check) {
+        if (opts.isVerbose) {
+            std::cout << "\033[1;32m[PASS]\033[0m File checked successfully without errors.\n";
+        }
+        return 0;
+    }
+
+    // 4. IR Generation
+    IRGenerator irGen(diag);
+    auto irModule = irGen.generate(*program);
+    if (diag.hasErrors() || !irModule) {
+        diag.printAll();
+        return 1;
+    }
+
+    if (opts.command == DriverCommand::EmitIR) {
+        if (!opts.outputFile.empty()) {
+            std::ofstream out(opts.outputFile);
+            irModule->print(out);
+        } else {
+            irModule->print(std::cout);
+        }
+        return 0;
+    }
+
+    if (opts.command == DriverCommand::EmitLLVM) {
+        LLVMIRCodeGen llvmGen(*irModule, opts.target);
+        if (!opts.outputFile.empty()) {
+            std::ofstream out(opts.outputFile);
+            llvmGen.emit(out);
+        } else {
+            llvmGen.emit(std::cout);
+        }
+        return 0;
+    }
+
+    std::string baseName = fs::path(opts.inputFile).stem().string();
+    fs::path tmpDir = fs::temp_directory_path();
+    bool isTempObj = (opts.command != DriverCommand::EmitObj);
+    std::string objPath = opts.outputFile.empty() ? (baseName + ".o") : opts.outputFile;
+    if (isTempObj) {
+        objPath = (tmpDir / ("ipar_obj_" + baseName + "_" + std::to_string(ipar_getpid()) + ".o")).string();
+    }
+
+    // 5. Code Generation & 6. Object Generation
+    if (opts.command == DriverCommand::EmitAsm || opts.backend == BackendKind::ARM64) {
+        ARM64CodeGen codeGen(*irModule);
+        codeGen.generate();
+
+        ARM64AsmEmitter asmEmitter;
+        for (const auto& fn : codeGen.getFunctions()) {
+            asmEmitter.addFunction(fn);
+        }
+        for (const auto& sc : codeGen.getStrings()) {
+            asmEmitter.addString(sc);
+        }
+
+        if (opts.command == DriverCommand::EmitAsm) {
+            if (!opts.outputFile.empty()) {
+                std::ofstream out(opts.outputFile);
+                asmEmitter.emit(out);
+            } else {
+                asmEmitter.emit(std::cout);
+            }
+            return 0;
+        }
+
+        std::ostringstream asmStream;
+        asmEmitter.emit(asmStream);
+        std::string asmError;
+        if (!AssemblerDriver::assemble(asmStream.str(), objPath, asmError)) {
+            std::cerr << "\033[1;31merror:\033[0m Object assembly failed:\n" << asmError << "\n";
+            return 1;
+        }
+    } else {
+        LLVMIRCodeGen llvmGen(*irModule, opts.target);
+        std::string llvmIR = llvmGen.generate();
+        std::string llvmError;
+        if (!AssemblerDriver::assembleLLVMIR(llvmIR, objPath, opts.target, opts.isDebug, opts.isVerbose, llvmError)) {
+            std::cerr << "\033[1;31merror:\033[0m LLVM IR compilation failed:\n" << llvmError << "\n";
+            return 1;
+        }
+    }
+
+    if (opts.command == DriverCommand::EmitObj) {
+        if (opts.isVerbose) {
+            std::cout << "[iparc] Emitted object file: " << objPath << "\n";
+        }
+        return 0;
+    }
+
+    // 7. Linking
+    std::string exePath = opts.outputFile.empty() ? (baseName + executableExtension()) : opts.outputFile;
+    if (opts.command == DriverCommand::Run) {
+        exePath = (tmpDir / ("ipar_run_" + baseName + "_" + std::to_string(ipar_getpid()) + executableExtension())).string();
+    }
+
+    std::string runtimeLib = findRuntimeLib();
+    LinkerConfig lcfg;
+    lcfg.objectFilePath = objPath;
+    lcfg.outputPath = exePath;
+    lcfg.runtimeLibPath = runtimeLib;
+    lcfg.targetTriple = (opts.backend == BackendKind::LLVM) ? opts.target : "";
+    lcfg.isVerbose = opts.isVerbose;
+
+    std::string linkError;
+    if (!Linker::link(lcfg, linkError)) {
+        std::cerr << "\033[1;31merror:\033[0m Linking failed:\n" << linkError << "\n";
+        if (isTempObj) {
+            std::error_code ec;
+            fs::remove(objPath, ec);
+        }
+        return 1;
+    }
+
+    if (isTempObj) {
+        std::error_code ec;
+        fs::remove(objPath, ec);
+    }
+
+    // 8. Run if requested
+    if (opts.command == DriverCommand::Run) {
+        std::string runCmd = "\"" + exePath + "\"";
+        int exitCode = std::system(runCmd.c_str());
+        std::error_code ec;
+        fs::remove(exePath, ec);
+#if defined(_WIN32)
+        return exitCode;
+#else
+        if (WIFEXITED(exitCode)) {
+            return WEXITSTATUS(exitCode);
+        }
+        return 1;
+#endif
+    }
+
+    if (opts.isVerbose) {
+        std::cout << "[iparc] Successfully built native binary: " << exePath << "\n";
+    }
+
+    return 0;
+}
+
+} // namespace ipar

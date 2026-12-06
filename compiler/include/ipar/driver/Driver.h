@@ -1,0 +1,51 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace ipar {
+
+enum class DriverCommand {
+    Build,
+    Run,
+    Check,
+    EmitIR,
+    EmitLLVM,
+    EmitAsm,
+    EmitObj,
+    Doctor,
+    Version,
+    Help
+};
+
+enum class BackendKind {
+    LLVM,
+    ARM64
+};
+
+struct DriverOptions {
+    DriverCommand command{DriverCommand::Help};
+    BackendKind backend{BackendKind::LLVM};
+    std::string inputFile;
+    std::string outputFile;
+    std::string target;
+    bool isDebug{false};
+    bool isRelease{true};
+    bool isVerbose{false};
+    std::string runtimeLibPath;
+};
+
+class Driver {
+public:
+    static int run(int argc, char* argv[]);
+    static std::string detectHostTarget();
+
+private:
+    static DriverOptions parseArgs(int argc, char* argv[]);
+    static void printHelp();
+    static void printVersion();
+    static int runDoctor();
+    static std::string findRuntimeLib();
+};
+
+} // namespace ipar

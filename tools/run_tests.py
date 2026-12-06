@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+import subprocess
+import os
+import sys
+
+GREEN = "\033[1;32m"
+RED = "\033[1;31m"
+BOLD = "\033[1m"
+RESET = "\033[0m"
+
+passed = 0
+failed = 0
+
+def run_test(name, fn):
+    global passed, failed
+    print(f"  Testing {name:.<45} ", end="", flush=True)
+    try:
+        fn()
+        print(f"{GREEN}[PASS]{RESET}")
+        passed += 1
+    except Exception as e:
+        print(f"{RED}[FAIL]{RESET}")
+        print(f"    Error: {e}")
+        failed += 1
+
+def run_cmd(cmd):
+    p = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+def test_lexer_and_parser():
+    rc, out, err = run_cmd("./bin/iparc check examples/hello.ipar")
+    if rc != 0: raise RuntimeError(f"iparc check failed: {err}")
+
+def test_semantic_err_undefined():
+    rc, out, err = run_cmd("./bin/iparc check tests/semantic/err_undefined_var.ipar")
+    if rc == 0 or "E0012" not in (out + err):
+        raise RuntimeError("Expected E0012 undefined variable error")
+
+def test_semantic_err_type_mismatch():
+    rc, out, err = run_cmd("./bin/iparc check tests/semantic/err_type_mismatch.ipar")
+    if rc == 0 or "E2014" not in (out + err):
+        raise RuntimeError("Expected E2014 type mismatch error")
+
+def test_semantic_err_const_assign():
+    rc, out, err = run_cmd("./bin/iparc check tests/semantic/err_const_assign.ipar")
+    if rc == 0 or "E2010" not in (out + err):
+        raise RuntimeError("Expected E2010 const assignment error")
+
+def test_semantic_err_return_mismatch():
+    rc, out, err = run_cmd("./bin/iparc check tests/semantic/err_return_mismatch.ipar")
+    if rc == 0 or "E2021" not in (out + err):
+        raise RuntimeError("Expected E2021 return type mismatch error")
+
+def test_ir_generation():
+    rc, out, err = run_cmd("./bin/iparc emit-ir examples/add.ipar")
+    if rc != 0 or "function @add" not in out:
+        raise RuntimeError(f"IR generation failed: {err}")
+
+def test_asm_generation():
+    rc, out, err = run_cmd("./bin/iparc emit-asm examples/add.ipar")
+    if rc != 0 or "_add:" not in out:
+        raise RuntimeError(f"ASM generation failed: {err}")
+
+def test_integration_hello():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_hello.ipar")
+    if rc != 0 or out != "Hello, IPAR!":
+        raise RuntimeError(f"Unexpected output: '{out}', error: {err}")
+
+def test_integration_math():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_math.ipar")
+    expected = "42\n25\n4\n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
+def test_integration_condition():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_condition.ipar")
+    expected = "Greater\nEqual\nSmaller\n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
+def test_integration_loops():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_loops.ipar")
+    expected = "15\n10 9 8 \n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
+def main():
+    print(f"\n{BOLD}Running IPAR Compiler Test Suite{RESET}\n")
+
+    print(f"{BOLD}[1. Lexer & Parser Tests]{RESET}")
+    run_test("Lexer & Parser Grammar Check", test_lexer_and_parser)
+
+    print(f"\n{BOLD}[2. Semantic Analysis Tests]{RESET}")
+    run_test("Undefined Variable (E0012)", test_semantic_err_undefined)
+    run_test("Type Mismatch Check (E2014)", test_semantic_err_type_mismatch)
+    run_test("Const Reassignment Check (E2010)", test_semantic_err_const_assign)
+    run_test("Return Type Mismatch Check (E2021)", test_semantic_err_return_mismatch)
+
+    print(f"\n{BOLD}[3. IR & ARM64 CodeGen Tests]{RESET}")
+    run_test("Intermediate Representation Emit", test_ir_generation)
+    run_test("ARM64 Target Assembly Emit", test_asm_generation)
+
+    print(f"\n{BOLD}[4. Native Execution Integration Tests]{RESET}")
+    run_test("hello.ipar -> Mach-O Executable", test_integration_hello)
+    run_test("math.ipar -> Arithmetic & Functions", test_integration_math)
+    run_test("condition.ipar -> Branching & Chaining", test_integration_condition)
+    run_test("loops.ipar -> For & While Loop Execution", test_integration_loops)
+
+    print(f"\n{BOLD}--------------------------------------------------{RESET}")
+    print(f"Total Tests: {passed + failed} | {GREEN}Passed: {passed}{RESET} | {RED}Failed: {failed}{RESET}")
+    print(f"{BOLD}--------------------------------------------------{RESET}\n")
+
+    if failed > 0:
+        sys.exit(1)
+    sys.exit(0)
+
+if __name__ == "__main__":
+    main()

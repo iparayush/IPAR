@@ -1,0 +1,85 @@
+#pragma once
+
+#include "ipar/diagnostics/SourceLocation.h"
+#include <string>
+#include <vector>
+#include <iostream>
+
+namespace ipar {
+
+enum class DiagnosticLevel {
+    Note,
+    Warning,
+    Error,
+    Fatal
+};
+
+struct Diagnostic {
+    DiagnosticLevel level;
+    std::string code; // e.g. E0001
+    std::string message;
+    SourceLocation location;
+    size_t length{1};
+    std::string helpMessage;
+};
+
+class DiagnosticEngine {
+public:
+    explicit DiagnosticEngine(std::string sourceText = "", std::string filename = "")
+        : m_sourceText(std::move(sourceText)), m_filename(std::move(filename)) {}
+
+    void setSource(std::string sourceText, std::string filename) {
+        m_sourceText = std::move(sourceText);
+        m_filename = std::move(filename);
+    }
+
+    void report(DiagnosticLevel level,
+                const std::string& code,
+                const std::string& message,
+                SourceLocation loc,
+                size_t length = 1,
+                const std::string& help = "") {
+        m_diagnostics.push_back({level, code, message, loc, length, help});
+        if (level == DiagnosticLevel::Error || level == DiagnosticLevel::Fatal) {
+            m_errorCount++;
+        }
+    }
+
+    void error(const std::string& code,
+               const std::string& message,
+               SourceLocation loc,
+               size_t length = 1,
+               const std::string& help = "") {
+        report(DiagnosticLevel::Error, code, message, loc, length, help);
+    }
+
+    void warning(const std::string& code,
+                 const std::string& message,
+                 SourceLocation loc,
+                 size_t length = 1,
+                 const std::string& help = "") {
+        report(DiagnosticLevel::Warning, code, message, loc, length, help);
+    }
+
+    void note(const std::string& message,
+              SourceLocation loc,
+              size_t length = 1) {
+        report(DiagnosticLevel::Note, "", message, loc, length, "");
+    }
+
+    bool hasErrors() const { return m_errorCount > 0; }
+    size_t errorCount() const { return m_errorCount; }
+    const std::vector<Diagnostic>& getDiagnostics() const { return m_diagnostics; }
+
+    void printAll(std::ostream& os = std::cerr) const;
+
+private:
+    std::string getLine(size_t lineNum) const;
+
+    std::string m_sourceText;
+    std::string m_filename;
+    std::vector<Diagnostic> m_diagnostics;
+    size_t m_errorCount{0};
+};
+
+} // namespace ipar
