@@ -511,7 +511,11 @@ void testExecvpHandlesSpacesAndMetacharacters() {
 
 void testHeapAllocatedInputPreservesMultipleLines() {
     fs::path tmpBin = fs::temp_directory_path() / ("ipar_input_bin_" + std::to_string(ipar_test_pid()));
-    for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
+    std::vector<std::string> backends = {"llvm"};
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
+    backends.push_back("arm64");
+#endif
+    for (const auto& backend : backends) {
         auto buildRes = runShell("./bin/iparc build --backend=" + backend +
                                  " tests/integration/test_input.ipar -o \"" + tmpBin.string() + "\"");
         assertTrue(buildRes.exitCode == 0, "Build failed for test_input.ipar (" + backend + "):\n" + buildRes.output);
@@ -550,7 +554,12 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_imports.ipar", "6\n8\n20\n"}
     };
 
-    for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
+    std::vector<std::string> backends = {"llvm"};
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
+    backends.push_back("arm64");
+#endif
+
+    for (const auto& backend : backends) {
         for (const auto& tc : cases) {
             auto res = runShell("./bin/iparc run --backend=" + backend + " \"" + tc.file + "\"");
             assertTrue(res.exitCode == 0, "Failed running " + tc.file + " on " + backend + ":\n" + res.output);
@@ -778,6 +787,135 @@ void testLexerParserCodegenEdgeCases() {
     }
 }
 
+void testAllDiagnosticCodesCovered() {
+    auto expectCode = [&](const std::string& code, const std::string& src) {
+        DiagnosticEngine diag(src, "diag_cov.ipar");
+        parseAndCheck(src, diag, true);
+        assertTrue(hasDiagCode(diag, code), "Expected diagnostic code " + code + " for:\n" + src);
+    };
+
+    // Lexer diagnostics (E0001-E0009, W0001)
+    expectCode("E0001", "/* unclosed comment");
+    expectCode("E0002", "fn main() { let x = 99999999999999999999999999; }");
+    expectCode("E0003", "fn main() { let s = \"unclosed\n\"; }");
+    expectCode("E0004", "fn main() { let s = \"\\");
+    expectCode("E0005", "fn main() { let c = ''; }");
+    expectCode("E0006", "fn main() { let c = 'ab'; }");
+    expectCode("E0007", "fn main() { let x = true & false; }");
+    expectCode("E0008", "fn main() { let x = true | false; }");
+    expectCode("E0009", "fn main() { let x = @; }");
+    expectCode("W0001", "fn main() { let s = \"\\q\"; }");
+
+    // Parser diagnostics (E1001-E1007; E1008-E1009 tested in CLI)
+    expectCode("E1001", "fn main() { let x = 1 }");
+    expectCode("E1002", "fn f(a: 123) {}");
+    expectCode("E1003", "fn main() { const C: int; }");
+    expectCode("E1004", "fn main() { for i in 42 {} }");
+    expectCode("E1005", "return 1;");
+    expectCode("E1006", "fn main() { 1 = 2; }");
+    expectCode("E1007", "fn main() { let x = ); }");
+
+    // Semantic diagnostics (E0012-E0013, E2001-E2035)
+    expectCode("E0012", "fn main() { println(no_such_var); }");
+    expectCode("E0013", "fn main() { let x = 10 + \"a\"; }");
+    expectCode("E2001", "fn foo() {} fn foo() {}");
+    expectCode("E2002", "fn main() { let x = \"a\" * \"b\"; }");
+    expectCode("E2003", "fn main() { let x = 1 == \"1\"; }");
+    expectCode("E2004", "fn main() { let x = true < false; }");
+    expectCode("E2005", "fn main() { let x = 1 && 2; }");
+    expectCode("E2006", "fn main() { let x = -\"hi\"; }");
+    expectCode("E2007", "fn main() { let x = !1; }");
+    expectCode("E2008", "fn main() { missing_fn(); }");
+    expectCode("E2009", "fn f(a: int) {} fn main() { f(\"bad\"); }");
+    expectCode("E2010", "fn main() { const X = 1; X = 2; }");
+    expectCode("E2011", "fn main() { let x = 1; x = \"bad\"; }");
+    expectCode("E2012", "fn main() { for i in \"a\"..5 {} }");
+    expectCode("E2013", "fn main() { for i in 0..\"b\" {} }");
+    expectCode("E2014", "fn main() { let x: int = true; }");
+    expectCode("E2015", "fn main() { let x; }");
+    expectCode("E2016", "fn main() { let x = 1; let x = 2; }");
+    expectCode("E2017", "fn main() { if 1 {} }");
+    expectCode("E2018", "fn main() { while 1 {} }");
+    {
+        // E2019: return outside function (defensive unit check)
+        DiagnosticEngine diag("return 1;", "ret_out.ipar");
+        SemanticAnalyzer sema(diag);
+        ReturnStmt rs(nullptr, {"ret_out.ipar", 1, 1, 0});
+        rs.accept(sema);
+        assertTrue(hasDiagCode(diag, "E2019"), "Expected E2019 for return outside function");
+    }
+    expectCode("E2020", "fn main() { return 1; }");
+    expectCode("E2021", "fn f() -> int { return \"no\"; }");
+    expectCode("E2022", "fn f() -> int { let a = 1; }");
+    expectCode("E2023", "fn f(a: int, a: int) {}");
+    expectCode("E2024", "fn main() { break; }");
+    expectCode("E2025", "fn main() { continue; }");
+    expectCode("E2026", "fn main() { let a = []; }");
+    expectCode("E2027", "fn main() { let a = [1, \"x\"]; }");
+    expectCode("E2028", "fn main() { let x = 5; println(x[0]); }");
+    expectCode("E2029", "fn main() { let a = [1]; println(a[true]); }");
+    expectCode("E2030", "struct S { a: int } struct S { b: int }");
+    expectCode("E2031", "struct S { a: int, a: int }");
+    expectCode("E2032", "fn main() { let x: NoSuch = 1; }");
+    expectCode("E2033", "struct S { a: int, b: int } fn main() { let s = S { a: 1 }; }");
+    expectCode("E2034", "fn main() { let x = 1; println(x.a); }");
+    expectCode("E2035", "struct S { a: int } fn main() { let s = S { a: 1 }; println(s.z); }");
+}
+
+void testFuzzRandomGarbageNeverCrashes() {
+    uint64_t rng = 0x9e3779b97f4a7c15ULL;
+    auto nextRand = [&]() -> uint64_t {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        return rng;
+    };
+
+    const std::vector<std::string> fragments = {
+        "fn", "struct", "import", "let", "const", "if", "else", "while", "for", "in",
+        "return", "break", "continue", "true", "false", "int", "float", "bool", "string",
+        "(", ")", "{", "}", "[", "]", ":", ";", ",", ".", "..", "->", "+", "-", "*", "/",
+        "%", "=", "==", "!=", "<=", ">=", "&&", "||", "!", "++", "--", "+=", "\"abc\"",
+        "'x'", "123", "3.14", "foo", "// c\n", "/* b */", "\xFF", "\x00", "\n", " "
+    };
+
+    for (int iter = 0; iter < 250; ++iter) {
+        std::string fuzzSrc;
+        int count = 5 + static_cast<int>(nextRand() % 45);
+        for (int j = 0; j < count; ++j) {
+            if ((nextRand() % 10) == 0) {
+                fuzzSrc.push_back(static_cast<char>(nextRand() & 0xFF));
+            } else {
+                fuzzSrc += fragments[nextRand() % fragments.size()];
+                fuzzSrc.push_back(' ');
+            }
+        }
+
+        DiagnosticEngine diag(fuzzSrc, "fuzz.ipar");
+        diag.setColorMode(ColorMode::Never);
+        Lexer lexer(fuzzSrc, "fuzz.ipar", diag);
+        auto tokens = lexer.tokenizeAll();
+        if (!diag.hasErrors()) {
+            Parser parser(std::move(tokens), diag);
+            auto prog = parser.parseProgram();
+            if (prog && !diag.hasErrors()) {
+                SemanticAnalyzer sema(diag);
+                if (sema.analyze(*prog) && !diag.hasErrors()) {
+                    IRGenerator irGen(diag);
+                    auto mod = irGen.generate(*prog);
+                    if (mod) {
+                        LLVMIRCodeGen llGen(*mod);
+                        volatile size_t sz = llGen.generate().size();
+                        (void)sz;
+                    }
+                }
+            }
+        }
+        std::ostringstream sink;
+        diag.printAll(sink);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -808,7 +946,9 @@ int main() {
         {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards},
         {"E2E: interactive REPL evaluation", testReplExecution},
         {"E2E: iparc fmt source formatter", testFormatterCLI},
-        {"E2E: lexer, parser & codegen edge cases", testLexerParserCodegenEdgeCases}
+        {"E2E: lexer, parser & codegen edge cases", testLexerParserCodegenEdgeCases},
+        {"Diagnostics: full E0001-E2035 & W0001 coverage", testAllDiagnosticCodesCovered},
+        {"Fuzz: 250 random garbage inputs never crash", testFuzzRandomGarbageNeverCrashes}
     };
 
     int passed = 0;
