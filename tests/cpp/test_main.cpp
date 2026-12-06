@@ -359,6 +359,22 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2032"), "Expected E2032 for unknown type");
     }
+    {
+        std::ifstream f("tests/semantic/err_string_index_assign.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_string_index_assign.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2028"), "Expected E2028 for immutable string index assign");
+    }
+    {
+        std::ifstream f("tests/semantic/err_substring_args.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_substring_args.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid substring arg types");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -501,7 +517,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"},
         {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"},
         {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"},
-        {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"}
+        {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"},
+        {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

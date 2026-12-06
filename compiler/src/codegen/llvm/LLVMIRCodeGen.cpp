@@ -156,6 +156,15 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
        << "declare void @println_char(i64)\n"
        << "declare ptr @ipar_str_concat(ptr, ptr)\n"
        << "declare i64 @ipar_str_eq(ptr, ptr)\n"
+       << "declare i64 @ipar_str_cmp(ptr, ptr)\n"
+       << "declare i64 @ipar_str_len(ptr)\n"
+       << "declare i64 @ipar_str_char_at(ptr, i64)\n"
+       << "declare ptr @ipar_substring(ptr, i64, i64)\n"
+       << "declare ptr @ipar_int_to_string(i64)\n"
+       << "declare ptr @ipar_float_to_string(double)\n"
+       << "declare ptr @ipar_bool_to_string(i64)\n"
+       << "declare ptr @ipar_char_to_string(i64)\n"
+       << "declare i64 @ipar_parse_int(ptr)\n"
        << "declare ptr @ipar_array_new(i64)\n"
        << "declare i64 @ipar_array_len(ptr)\n"
        << "declare i64 @ipar_array_get(ptr, i64)\n"
@@ -192,6 +201,15 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
     sigs["println_char"]    = {LLType::Void, {LLType::I64}};
     sigs["ipar_str_concat"]    = {LLType::Ptr,  {LLType::Ptr, LLType::Ptr}};
     sigs["ipar_str_eq"]        = {LLType::I64,  {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_str_cmp"]       = {LLType::I64,  {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_str_len"]       = {LLType::I64,  {LLType::Ptr}};
+    sigs["ipar_str_char_at"]   = {LLType::I64,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_substring"]     = {LLType::Ptr,  {LLType::Ptr, LLType::I64, LLType::I64}};
+    sigs["ipar_int_to_string"] = {LLType::Ptr,  {LLType::I64}};
+    sigs["ipar_float_to_string"] = {LLType::Ptr, {LLType::F64}};
+    sigs["ipar_bool_to_string"]= {LLType::Ptr,  {LLType::I64}};
+    sigs["ipar_char_to_string"]= {LLType::Ptr,  {LLType::I64}};
+    sigs["ipar_parse_int"]     = {LLType::I64,  {LLType::Ptr}};
     sigs["ipar_array_new"]     = {LLType::Ptr,  {LLType::I64}};
     sigs["ipar_array_len"]     = {LLType::I64,  {LLType::Ptr}};
     sigs["ipar_array_get"]     = {LLType::I64,  {LLType::Ptr, LLType::I64}};

@@ -75,6 +75,14 @@ void SemanticAnalyzer::registerBuiltins() {
 
     // ipar_exit
     m_functions["ipar_exit"].push_back({"ipar_exit", {i}, v, true, {}});
+
+    // string builtins
+    m_functions["substring"].push_back({"substring", {s, i, i}, s, true, {}});
+    m_functions["to_string"].push_back({"to_string", {i}, s, true, {}});
+    m_functions["to_string"].push_back({"to_string", {f}, s, true, {}});
+    m_functions["to_string"].push_back({"to_string", {b}, s, true, {}});
+    m_functions["to_string"].push_back({"to_string", {c}, s, true, {}});
+    m_functions["parse_int"].push_back({"parse_int", {s}, i, true, {}});
 }
 
 const FunctionSignature* SemanticAnalyzer::lookupFunction(const std::string& name,
@@ -268,10 +276,11 @@ void SemanticAnalyzer::visit(BinaryExpr& node) {
         case BinaryOp::Greater:
         case BinaryOp::LessEqual:
         case BinaryOp::GreaterEqual:
-            if ((lt->isInt() && rt->isInt()) || (lt->isFloat() && rt->isFloat())) {
+            if ((lt->isInt() && rt->isInt()) || (lt->isFloat() && rt->isFloat()) ||
+                (lt->isString() && rt->isString())) {
                 node.inferredType = Type::makeBool();
             } else {
-                m_diag.error("E2004", "Comparison operator '" + std::string(binaryOpToString(node.op)) + "' requires numeric operands, got " + lt->name + " and " + rt->name,
+                m_diag.error("E2004", "Comparison operator '" + std::string(binaryOpToString(node.op)) + "' requires numeric or string operands, got " + lt->name + " and " + rt->name,
                              node.location, binaryOpToString(node.op).size());
                 node.inferredType = Type::makeBool();
             }
@@ -316,10 +325,10 @@ void SemanticAnalyzer::visit(CallExpr& node) {
         argTypes.push_back(arg->inferredType ? arg->inferredType : Type::makeInt());
     }
 
-    // Polymorphic array builtins: len(a) and push(a, val)
+    // Polymorphic builtins: len(a|s) and push(a, val)
     if (node.callee == "len") {
-        if (node.args.size() != 1 || !argTypes[0]->isArray()) {
-            m_diag.error("E2009", "Builtin 'len' expects 1 array argument", node.location, 3);
+        if (node.args.size() != 1 || (!argTypes[0]->isArray() && !argTypes[0]->isString())) {
+            m_diag.error("E2009", "Builtin 'len' expects 1 array or string argument", node.location, 3);
         }
         node.inferredType = Type::makeInt();
         return;
@@ -458,19 +467,23 @@ void SemanticAnalyzer::visit(IndexExpr& node) {
     auto arrT = node.array->inferredType;
     auto idxT = node.index->inferredType;
 
-    if (!arrT || !arrT->isArray()) {
-        m_diag.error("E2028", "Cannot index non-array type " + (arrT ? arrT->name : "unknown"),
+    if (!arrT || (!arrT->isArray() && !arrT->isString())) {
+        m_diag.error("E2028", "Cannot index non-array/non-string type " + (arrT ? arrT->name : "unknown"),
                      node.array->location, exprHighlightLength(node.array.get()));
         node.inferredType = Type::makeInt();
         return;
     }
 
     if (!idxT || !idxT->isInt()) {
-        m_diag.error("E2029", "Array index must be an 'int', got " + (idxT ? idxT->name : "unknown"),
+        m_diag.error("E2029", "Index must be an 'int', got " + (idxT ? idxT->name : "unknown"),
                      node.index->location, exprHighlightLength(node.index.get()));
     }
 
-    node.inferredType = arrT->elementType ? arrT->elementType : Type::makeInt();
+    if (arrT->isString()) {
+        node.inferredType = Type::makeChar();
+    } else {
+        node.inferredType = arrT->elementType ? arrT->elementType : Type::makeInt();
+    }
 }
 
 void SemanticAnalyzer::visit(IndexAssignExpr& node) {

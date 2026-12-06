@@ -86,6 +86,101 @@ int64_t ipar_str_eq(const char* a, const char* b) {
     return strcmp(a, b) == 0 ? 1 : 0;
 }
 
+int64_t ipar_str_cmp(const char* a, const char* b) {
+    if (!a) a = "";
+    if (!b) b = "";
+    int r = strcmp(a, b);
+    return r < 0 ? -1 : (r > 0 ? 1 : 0);
+}
+
+int64_t ipar_str_len(const char* s) {
+    return s ? (int64_t)strlen(s) : 0;
+}
+
+int64_t ipar_str_char_at(const char* s, int64_t idx) {
+    int64_t slen = ipar_str_len(s);
+    if (!s || idx < 0 || idx >= slen) {
+        fprintf(stderr, "ipar panic: string index %lld out of bounds for length %lld\n",
+                (long long)idx, (long long)slen);
+        exit(1);
+    }
+    return (int64_t)(unsigned char)s[idx];
+}
+
+const char* ipar_substring(const char* s, int64_t start, int64_t length) {
+    if (!s) s = "";
+    int64_t slen = (int64_t)strlen(s);
+    if (start < 0 || length < 0 || start > slen) {
+        fprintf(stderr, "ipar panic: invalid substring range (start=%lld, len=%lld, str_len=%lld)\n",
+                (long long)start, (long long)length, (long long)slen);
+        exit(1);
+    }
+    if (start + length > slen) {
+        length = slen - start;
+    }
+    char* out = (char*)malloc((size_t)length + 1);
+    if (!out) {
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_substring\n");
+        exit(1);
+    }
+    if (length > 0) {
+        memcpy(out, s + start, (size_t)length);
+    }
+    out[length] = '\0';
+    return out;
+}
+
+const char* ipar_int_to_string(int64_t v) {
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%lld", (long long)v);
+    size_t n = strlen(buf);
+    char* out = (char*)malloc(n + 1);
+    if (!out) exit(1);
+    memcpy(out, buf, n + 1);
+    return out;
+}
+
+const char* ipar_float_to_string(double v) {
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%g", v);
+    size_t n = strlen(buf);
+    char* out = (char*)malloc(n + 1);
+    if (!out) exit(1);
+    memcpy(out, buf, n + 1);
+    return out;
+}
+
+const char* ipar_bool_to_string(int64_t b) {
+    const char* lit = b ? "true" : "false";
+    size_t n = strlen(lit);
+    char* out = (char*)malloc(n + 1);
+    if (!out) exit(1);
+    memcpy(out, lit, n + 1);
+    return out;
+}
+
+const char* ipar_char_to_string(int64_t c) {
+    char* out = (char*)malloc(2);
+    if (!out) exit(1);
+    out[0] = (char)c;
+    out[1] = '\0';
+    return out;
+}
+
+int64_t ipar_parse_int(const char* s) {
+    if (!s || s[0] == '\0') {
+        fprintf(stderr, "ipar panic: parse_int() called on empty string\n");
+        exit(1);
+    }
+    char* end = NULL;
+    long long val = strtoll(s, &end, 10);
+    if (end == s || *end != '\0') {
+        fprintf(stderr, "ipar panic: parse_int() invalid integer '%s'\n", s);
+        exit(1);
+    }
+    return (int64_t)val;
+}
+
 typedef struct {
     int64_t len;
     int64_t cap;

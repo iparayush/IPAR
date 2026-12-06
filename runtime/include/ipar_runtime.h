@@ -26,6 +26,15 @@ void println_newline(void);
 // String helpers
 const char* ipar_str_concat(const char* a, const char* b);
 int64_t ipar_str_eq(const char* a, const char* b);
+int64_t ipar_str_cmp(const char* a, const char* b);
+int64_t ipar_str_len(const char* s);
+int64_t ipar_str_char_at(const char* s, int64_t idx);
+const char* ipar_substring(const char* s, int64_t start, int64_t length);
+const char* ipar_int_to_string(int64_t v);
+const char* ipar_float_to_string(double v);
+const char* ipar_bool_to_string(int64_t b);
+const char* ipar_char_to_string(int64_t c);
+int64_t ipar_parse_int(const char* s);
 
 // Dynamic array helpers
 void* ipar_array_new(int64_t len);

@@ -285,6 +285,34 @@ void IRGenerator::visit(BinaryExpr& node) {
         return;
     }
 
+    if (isStringOp && (node.op == BinaryOp::Less || node.op == BinaryOp::Greater ||
+                       node.op == BinaryOp::LessEqual || node.op == BinaryOp::GreaterEqual)) {
+        std::string cmpReg = newReg();
+        auto call = std::make_unique<IRInstruction>();
+        call->opcode = IROpcode::Call;
+        call->callee = "ipar_str_cmp";
+        call->type = IRType::I64;
+        call->dest = IROperand::makeReg(cmpReg);
+        call->operands = {lhsVal, rhsVal};
+        emit(std::move(call));
+
+        std::string dst = newReg();
+        auto cmp = std::make_unique<IRInstruction>();
+        switch (node.op) {
+            case BinaryOp::Less: cmp->opcode = IROpcode::Lt; break;
+            case BinaryOp::Greater: cmp->opcode = IROpcode::Gt; break;
+            case BinaryOp::LessEqual: cmp->opcode = IROpcode::Le; break;
+            case BinaryOp::GreaterEqual: cmp->opcode = IROpcode::Ge; break;
+            default: cmp->opcode = IROpcode::Eq; break;
+        }
+        cmp->type = IRType::I1;
+        cmp->dest = IROperand::makeReg(dst);
+        cmp->operands = {IROperand::makeReg(cmpReg), IROperand::makeImmInt(0)};
+        emit(std::move(cmp));
+        m_lastValue = IROperand::makeReg(dst);
+        return;
+    }
+
     std::string dst = newReg();
     auto inst = std::make_unique<IRInstruction>();
     inst->dest = IROperand::makeReg(dst);
@@ -364,7 +392,25 @@ void IRGenerator::visit(CallExpr& node) {
     } else if (node.callee == "input") {
         targetCallee = "ipar_input";
     } else if (node.callee == "len") {
-        targetCallee = "ipar_array_len";
+        if (!node.args.empty() && node.args[0]->inferredType && node.args[0]->inferredType->isString()) {
+            targetCallee = "ipar_str_len";
+        } else {
+            targetCallee = "ipar_array_len";
+        }
+    } else if (node.callee == "substring") {
+        targetCallee = "ipar_substring";
+    } else if (node.callee == "parse_int") {
+        targetCallee = "ipar_parse_int";
+    } else if (node.callee == "to_string") {
+        if (!node.args.empty() && node.args[0]->inferredType) {
+            auto t = node.args[0]->inferredType;
+            if (t->isFloat()) targetCallee = "ipar_float_to_string";
+            else if (t->isBool()) targetCallee = "ipar_bool_to_string";
+            else if (t->isChar()) targetCallee = "ipar_char_to_string";
+            else targetCallee = "ipar_int_to_string";
+        } else {
+            targetCallee = "ipar_int_to_string";
+        }
     } else if (node.callee == "push") {
         targetCallee = "ipar_array_push";
         if (!node.args.empty() && node.args[0]->inferredType && node.args[0]->inferredType->elementType) {
@@ -478,6 +524,19 @@ void IRGenerator::visit(IndexExpr& node) {
 
     node.index->accept(*this);
     IROperand idxVal = m_lastValue;
+
+    if (node.array->inferredType && node.array->inferredType->isString()) {
+        std::string dst = newReg();
+        auto getCall = std::make_unique<IRInstruction>();
+        getCall->opcode = IROpcode::Call;
+        getCall->callee = "ipar_str_char_at";
+        getCall->type = IRType::I64;
+        getCall->dest = IROperand::makeReg(dst);
+        getCall->operands = {arrVal, idxVal};
+        emit(std::move(getCall));
+        m_lastValue = IROperand::makeReg(dst);
+        return;
+    }
 
     std::string getFn = "ipar_array_get";
     IRType retIR = astTypeToIRType(node.inferredType.get());

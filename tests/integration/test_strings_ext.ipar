@@ -1,0 +1,14 @@
+fn main() {
+    let s = "Hello, IPAR!";
+    println(len(s));
+    println(s[0]);
+    println(s[7] == 'I');
+    println(substring(s, 7, 4));
+    println(to_string(42) + "!");
+    println(to_string(true));
+    println(parse_int("1234") + 6);
+    println("apple" < "banana");
+    println("zebra" > "mango");
+    println("abc" <= "abc");
+    println("abd" >= "abc");
+}
