@@ -133,7 +133,7 @@ void Driver::printHelp() {
 }
 
 void Driver::printVersion() {
-    std::cout << "iparc version 1.1.0-dev (" << detectHostTarget() << ")\n"
+    std::cout << "iparc version 0.1.0-alpha (" << detectHostTarget() << ")\n"
               << "IPAR Native Systems Programming Language Compiler (LLVM + Native ARM64)\n";
 }
 

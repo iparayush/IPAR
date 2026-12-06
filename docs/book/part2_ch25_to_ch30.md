@@ -684,7 +684,7 @@ A programming language reaches true maturity when its compiler is rewritten in t
 
 | Version | Milestone | Key Features |
 | :--- | :--- | :--- |
-| **v0.1.0** (Current) | Native ARM64 macOS | Lexer, Parser, AST, Semantic Analyzer, IR, Mach-O Writer, Runtime |
+| **v0.1.0-alpha** (Current) | Core Compiler & Dual Backends | Lexer, Parser, AST, Semantic Analyzer, IR, LLVM & ARM64 Backends, Runtime |
 | **v0.2.0** | Compound Types | Fixed Arrays (`[T]`), Structs (`struct`), Type aliases |
 | **v0.3.0** | Modules & Error Handling | Multi-file `import`, Algebraic `Result<T, E>`, Pattern matching |
 | **v0.4.0** | Multi-Platform | Linux x86_64 ELF backend, Windows PE backend |

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(ipar VERSION 1.1.0 LANGUAGES C CXX)
+project(ipar VERSION 0.1.0 LANGUAGES C CXX)
+set(IPAR_VERSION_STRING "0.1.0-alpha")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

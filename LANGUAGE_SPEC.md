@@ -1,6 +1,6 @@
 # IPAR Formal Language Specification
 
-**Version:** 1.0.0  
+**Version:** 0.1.0-alpha  
 **Author:** Ayush Suresh Ipar  
 **Target:** Native ARM64 / Mach-O  
 
@@ -16,7 +16,7 @@ IPAR is a statically typed, compiled programming language designed to deliver ba
 
 To ensure absolute technical precision, this matrix distinguishes verified, working features from planned features.
 
-| Language Feature | Status in v1.0.0 | Description |
+| Language Feature | Status in v0.1.0-alpha | Description |
 | :--- | :--- | :--- |
 | **Top-level functions (`fn`)** | **Implemented** | Strongly typed functions with parameter lists & return types |
 | **Variables (`let`)** | **Implemented** | Mutable variable bindings with explicit typing or inference |

@@ -182,8 +182,8 @@ iparc version
 Expected output:
 ```text
 /Users/ayushipar/.local/bin/iparc
-iparc version 1.0.0 (Apple Silicon arm64-apple-darwin)
-IPAR Native Systems Programming Language Compiler
+iparc version 0.1.0-alpha (arm64-apple-darwin)
+IPAR Native Systems Programming Language Compiler (LLVM + Native ARM64)
 ```
 
 ---
