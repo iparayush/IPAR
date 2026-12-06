@@ -52,6 +52,29 @@ void ARM64CodeGen::loadOperandToReg(const IROperand& op, ARM64Reg reg, std::vect
             insts.push_back(inst);
             break;
         }
+        case IROperandKind::Global: {
+            std::string sym = "_ipar_g_" + op.strVal;
+            ARM64Instruction adrp;
+            adrp.opcode = ARM64Opcode::Adrp;
+            adrp.rd = reg;
+            adrp.symbol = sym;
+            insts.push_back(adrp);
+
+            ARM64Instruction add;
+            add.opcode = ARM64Opcode::AddPageoff;
+            add.rd = reg;
+            add.rn = reg;
+            add.symbol = sym;
+            insts.push_back(add);
+
+            ARM64Instruction ldr;
+            ldr.opcode = ARM64Opcode::LdrOffset;
+            ldr.rd = reg;
+            ldr.rn = reg;
+            ldr.imm = 0;
+            insts.push_back(ldr);
+            break;
+        }
         default:
             break;
     }
@@ -133,25 +156,70 @@ void ARM64CodeGen::generateFunction(const IRFunction& fn) {
                     // inst->operands[0] = value, inst->operands[1] = destination ptr
                     loadOperandToReg(inst->operands[0], ARM64Reg::X9, asmFn.instructions);
 
-                    // Destination is a pointer/slot
-                    int32_t slot = getOrAllocSlot(inst->operands[1].strVal);
-                    ARM64Instruction str;
-                    str.opcode = ARM64Opcode::StrOffset;
-                    str.rd = ARM64Reg::X9;
-                    str.rn = ARM64Reg::X29;
-                    str.imm = slot;
-                    asmFn.instructions.push_back(str);
+                    if (inst->operands[1].kind == IROperandKind::Global) {
+                        std::string sym = "_ipar_g_" + inst->operands[1].strVal;
+                        ARM64Instruction adrp;
+                        adrp.opcode = ARM64Opcode::Adrp;
+                        adrp.rd = ARM64Reg::X11;
+                        adrp.symbol = sym;
+                        asmFn.instructions.push_back(adrp);
+
+                        ARM64Instruction add;
+                        add.opcode = ARM64Opcode::AddPageoff;
+                        add.rd = ARM64Reg::X11;
+                        add.rn = ARM64Reg::X11;
+                        add.symbol = sym;
+                        asmFn.instructions.push_back(add);
+
+                        ARM64Instruction str;
+                        str.opcode = ARM64Opcode::StrOffset;
+                        str.rd = ARM64Reg::X9;
+                        str.rn = ARM64Reg::X11;
+                        str.imm = 0;
+                        asmFn.instructions.push_back(str);
+                    } else {
+                        int32_t slot = getOrAllocSlot(inst->operands[1].strVal);
+                        ARM64Instruction str;
+                        str.opcode = ARM64Opcode::StrOffset;
+                        str.rd = ARM64Reg::X9;
+                        str.rn = ARM64Reg::X29;
+                        str.imm = slot;
+                        asmFn.instructions.push_back(str);
+                    }
                     break;
                 }
                 case IROpcode::Load: {
                     // inst->dest = load inst->operands[0]
-                    int32_t srcSlot = getOrAllocSlot(inst->operands[0].strVal);
-                    ARM64Instruction ldr;
-                    ldr.opcode = ARM64Opcode::LdrOffset;
-                    ldr.rd = ARM64Reg::X9;
-                    ldr.rn = ARM64Reg::X29;
-                    ldr.imm = srcSlot;
-                    asmFn.instructions.push_back(ldr);
+                    if (inst->operands[0].kind == IROperandKind::Global) {
+                        std::string sym = "_ipar_g_" + inst->operands[0].strVal;
+                        ARM64Instruction adrp;
+                        adrp.opcode = ARM64Opcode::Adrp;
+                        adrp.rd = ARM64Reg::X9;
+                        adrp.symbol = sym;
+                        asmFn.instructions.push_back(adrp);
+
+                        ARM64Instruction add;
+                        add.opcode = ARM64Opcode::AddPageoff;
+                        add.rd = ARM64Reg::X9;
+                        add.rn = ARM64Reg::X9;
+                        add.symbol = sym;
+                        asmFn.instructions.push_back(add);
+
+                        ARM64Instruction ldr;
+                        ldr.opcode = ARM64Opcode::LdrOffset;
+                        ldr.rd = ARM64Reg::X9;
+                        ldr.rn = ARM64Reg::X9;
+                        ldr.imm = 0;
+                        asmFn.instructions.push_back(ldr);
+                    } else {
+                        int32_t srcSlot = getOrAllocSlot(inst->operands[0].strVal);
+                        ARM64Instruction ldr;
+                        ldr.opcode = ARM64Opcode::LdrOffset;
+                        ldr.rd = ARM64Reg::X9;
+                        ldr.rn = ARM64Reg::X29;
+                        ldr.imm = srcSlot;
+                        asmFn.instructions.push_back(ldr);
+                    }
 
                     int32_t dstSlot = getOrAllocSlot(inst->dest.strVal);
                     ARM64Instruction str;
@@ -428,9 +496,24 @@ void ARM64CodeGen::generateFunction(const IRFunction& fn) {
 void ARM64CodeGen::generate() {
     m_functions.clear();
     m_strings.clear();
+    m_globals.clear();
 
     for (const auto& sc : m_module.strings) {
         m_strings.push_back({sc.label, sc.content});
+    }
+
+    for (const auto& g : m_module.globals) {
+        AsmGlobal ag;
+        ag.name = g.name;
+        if (g.hasConstInit) {
+            if (g.init.kind == IROperandKind::StringRef) {
+                ag.isStringRef = true;
+                ag.strLabel = g.init.strVal;
+            } else if (g.init.kind == IROperandKind::ImmInt) {
+                ag.intVal = g.init.intVal;
+            }
+        }
+        m_globals.push_back(std::move(ag));
     }
 
     for (const auto& fn : m_module.functions) {

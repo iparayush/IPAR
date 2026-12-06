@@ -18,6 +18,13 @@ struct AsmStringConstant {
     std::string content;
 };
 
+struct AsmGlobal {
+    std::string name;
+    bool isStringRef{false};
+    std::string strLabel;
+    int64_t intVal{0};
+};
+
 class ARM64AsmEmitter {
 public:
     void addFunction(AsmFunction fn) {
@@ -28,11 +35,16 @@ public:
         m_strings.push_back(std::move(sc));
     }
 
+    void addGlobal(AsmGlobal g) {
+        m_globals.push_back(std::move(g));
+    }
+
     void emit(std::ostream& os) const;
 
 private:
     std::vector<AsmFunction> m_functions;
     std::vector<AsmStringConstant> m_strings;
+    std::vector<AsmGlobal> m_globals;
 };
 
 } // namespace ipar

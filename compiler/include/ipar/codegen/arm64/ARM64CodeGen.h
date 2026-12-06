@@ -17,6 +17,7 @@ public:
 
     const std::vector<AsmFunction>& getFunctions() const { return m_functions; }
     const std::vector<AsmStringConstant>& getStrings() const { return m_strings; }
+    const std::vector<AsmGlobal>& getGlobals() const { return m_globals; }
 
 private:
     void generateFunction(const IRFunction& fn);
@@ -27,6 +28,7 @@ private:
     const IRModule& m_module;
     std::vector<AsmFunction> m_functions;
     std::vector<AsmStringConstant> m_strings;
+    std::vector<AsmGlobal> m_globals;
 
     // Per function state
     std::unordered_map<std::string, int32_t> m_stackSlots;

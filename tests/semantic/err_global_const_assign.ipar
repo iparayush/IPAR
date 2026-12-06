@@ -1,0 +1,5 @@
+const LIMIT = 50;
+
+fn main() {
+    LIMIT = 60;
+}

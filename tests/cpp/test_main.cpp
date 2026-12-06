@@ -189,6 +189,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2021"), "Expected E2021 for return type mismatch");
     }
+    {
+        std::ifstream f("tests/semantic/err_global_const_assign.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_global_const_assign.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2010"), "Expected E2010 for global const reassignment");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -265,7 +273,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_hello.ipar", "Hello, IPAR!"},
         {"tests/integration/test_math.ipar", "42\n25\n4\n"},
         {"tests/integration/test_condition.ipar", "Greater\nEqual\nSmaller\n"},
-        {"tests/integration/test_loops.ipar", "15\n10 9 8 \n"}
+        {"tests/integration/test_loops.ipar", "15\n10 9 8 \n"},
+        {"tests/integration/test_globals.ipar", "100\n5\n17\n107\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

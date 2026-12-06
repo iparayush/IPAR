@@ -20,6 +20,7 @@ std::string IROperand::toString() const {
         case IROperandKind::ImmFloat: return std::to_string(floatVal);
         case IROperandKind::StringRef: return strVal;
         case IROperandKind::Reg: return strVal;
+        case IROperandKind::Global: return "@" + strVal;
         case IROperandKind::Label: return strVal;
     }
     return "?";
@@ -123,6 +124,18 @@ void IRModule::print(std::ostream& os) const {
                 else os << c;
             }
             os << "\"\n";
+        }
+        os << "\n";
+    }
+
+    if (!globals.empty()) {
+        os << "; Globals\n";
+        for (const auto& g : globals) {
+            os << "global @" << g.name << ": " << irTypeToString(g.type);
+            if (g.hasConstInit) {
+                os << " = " << g.init.toString();
+            }
+            os << "\n";
         }
         os << "\n";
     }

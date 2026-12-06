@@ -71,6 +71,42 @@ IRType IRGenerator::astTypeToIRType(const Type* type) const {
 
 std::unique_ptr<IRModule> IRGenerator::generate(Program& program) {
     m_module = std::make_unique<IRModule>();
+    m_pendingGlobalInits.clear();
+
+    for (auto& g : program.globals) {
+        IRType gType = astTypeToIRType(
+            g->declaredType ? g->declaredType.get()
+                            : (g->initializer && g->initializer->inferredType ? g->initializer->inferredType.get() : nullptr));
+
+        IRGlobal irG;
+        irG.name = g->name;
+        irG.type = gType;
+
+        if (g->initializer) {
+            if (auto* lit = dynamic_cast<IntLiteralExpr*>(g->initializer.get())) {
+                irG.hasConstInit = true;
+                irG.init = IROperand::makeImmInt(lit->value);
+            } else if (auto* lit = dynamic_cast<FloatLiteralExpr*>(g->initializer.get())) {
+                irG.hasConstInit = true;
+                irG.init = IROperand::makeImmFloat(lit->value);
+            } else if (auto* lit = dynamic_cast<BoolLiteralExpr*>(g->initializer.get())) {
+                irG.hasConstInit = true;
+                irG.init = IROperand::makeImmInt(lit->value ? 1 : 0);
+            } else if (auto* lit = dynamic_cast<CharLiteralExpr*>(g->initializer.get())) {
+                irG.hasConstInit = true;
+                irG.init = IROperand::makeImmInt(static_cast<int64_t>(lit->value));
+            } else if (auto* lit = dynamic_cast<StringLiteralExpr*>(g->initializer.get())) {
+                irG.hasConstInit = true;
+                std::string label = m_module->addStringConstant(lit->value);
+                irG.init = IROperand::makeStringRef(label);
+            } else {
+                m_pendingGlobalInits.push_back(g.get());
+            }
+        }
+
+        m_module->globals.push_back(std::move(irG));
+        defineVar(g->name, IROperand::makeGlobal(g->name));
+    }
 
     for (auto& fn : program.functions) {
         fn->accept(*this);
@@ -526,6 +562,22 @@ void IRGenerator::visit(FunctionDecl& node) {
         storeInst->type = paramType;
         storeInst->operands = {IROperand::makeReg("%param_" + p.name), IROperand::makeReg(ptrReg)};
         emit(std::move(storeInst));
+    }
+
+    if (node.name == "main") {
+        for (VarDeclStmt* g : m_pendingGlobalInits) {
+            if (g->initializer) {
+                g->initializer->accept(*this);
+                IROperand initVal = m_lastValue;
+                auto storeInst = std::make_unique<IRInstruction>();
+                storeInst->opcode = IROpcode::Store;
+                storeInst->type = astTypeToIRType(
+                    g->declaredType ? g->declaredType.get()
+                                    : (g->initializer->inferredType ? g->initializer->inferredType.get() : nullptr));
+                storeInst->operands = {initVal, IROperand::makeGlobal(g->name)};
+                emit(std::move(storeInst));
+            }
+        }
     }
 
     if (node.body) {

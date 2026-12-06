@@ -67,6 +67,7 @@ private:
 
     // Evaluated expression result operand
     IROperand m_lastValue;
+    std::vector<VarDeclStmt*> m_pendingGlobalInits;
 };
 
 } // namespace ipar

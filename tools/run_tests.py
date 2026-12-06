@@ -84,6 +84,12 @@ def test_integration_loops():
     if rc != 0 or out != expected:
         raise RuntimeError(f"Expected '{expected}', got '{out}'")
 
+def test_integration_globals():
+    rc, out, err = run_cmd("./bin/iparc run tests/integration/test_globals.ipar")
+    expected = "100\n5\n17\n107\n"
+    if rc != 0 or out != expected:
+        raise RuntimeError(f"Expected '{expected}', got '{out}'")
+
 def main():
     print(f"\n{BOLD}Running IPAR Compiler Test Suite{RESET}\n")
 
@@ -105,6 +111,7 @@ def main():
     run_test("math.ipar -> Arithmetic & Functions", test_integration_math)
     run_test("condition.ipar -> Branching & Chaining", test_integration_condition)
     run_test("loops.ipar -> For & While Loop Execution", test_integration_loops)
+    run_test("globals.ipar -> Global Variables & Consts", test_integration_globals)
 
     print(f"\n{BOLD}--------------------------------------------------{RESET}")
     print(f"Total Tests: {passed + failed} | {GREEN}Passed: {passed}{RESET} | {RED}Failed: {failed}{RESET}")

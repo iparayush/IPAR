@@ -79,11 +79,7 @@ const std::vector<FunctionSignature>* SemanticAnalyzer::lookupFunctionsByName(co
 }
 
 bool SemanticAnalyzer::analyze(Program& program) {
-    // Pass 1: Collect globals and function signatures
-    for (auto& globalVar : program.globals) {
-        globalVar->accept(*this);
-    }
-
+    // Pass 1: Register function signatures first so global initializers can call functions
     for (auto& fn : program.functions) {
         std::vector<std::shared_ptr<Type>> paramTypes;
         for (const auto& p : fn->params) {
@@ -96,6 +92,11 @@ bool SemanticAnalyzer::analyze(Program& program) {
         } else {
             m_functions[fn->name].push_back({fn->name, paramTypes, fn->returnType, false, fn->location});
         }
+    }
+
+    // Register and analyze globals in global scope
+    for (auto& globalVar : program.globals) {
+        globalVar->accept(*this);
     }
 
     // Pass 2: Analyze function bodies

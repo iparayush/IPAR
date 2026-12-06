@@ -23,6 +23,7 @@ enum class IROperandKind {
     ImmFloat,
     StringRef,
     Reg,
+    Global,
     Label
 };
 
@@ -56,6 +57,13 @@ struct IROperand {
     static IROperand makeReg(std::string name) {
         IROperand op;
         op.kind = IROperandKind::Reg;
+        op.strVal = std::move(name);
+        return op;
+    }
+
+    static IROperand makeGlobal(std::string name) {
+        IROperand op;
+        op.kind = IROperandKind::Global;
         op.strVal = std::move(name);
         return op;
     }
@@ -130,8 +138,16 @@ struct IRStringConstant {
     std::string content;
 };
 
+struct IRGlobal {
+    std::string name;
+    IRType type{IRType::I64};
+    bool hasConstInit{false};
+    IROperand init;
+};
+
 struct IRModule {
     std::vector<IRStringConstant> strings;
+    std::vector<IRGlobal> globals;
     std::vector<std::unique_ptr<IRFunction>> functions;
 
     std::string addStringConstant(const std::string& str);

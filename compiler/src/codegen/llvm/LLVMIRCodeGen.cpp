@@ -107,6 +107,41 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
         os << "\n";
     }
 
+    // Global variables
+    std::unordered_map<std::string, LLType> globalTypes;
+    if (!m_module.globals.empty()) {
+        for (const auto& g : m_module.globals) {
+            LLType gt = irTypeToLLType(g.type);
+            if (gt == LLType::Void) gt = LLType::I64;
+            globalTypes[g.name] = gt;
+
+            std::string initStr;
+            if (g.hasConstInit) {
+                switch (g.init.kind) {
+                    case IROperandKind::ImmInt:
+                        if (gt == LLType::I1) initStr = g.init.intVal ? "true" : "false";
+                        else if (gt == LLType::Ptr) initStr = g.init.intVal == 0 ? "null" : ("inttoptr (i64 " + std::to_string(g.init.intVal) + " to ptr)");
+                        else initStr = std::to_string(g.init.intVal);
+                        break;
+                    case IROperandKind::ImmFloat:
+                        initStr = formatDouble(g.init.floatVal);
+                        break;
+                    case IROperandKind::StringRef:
+                        initStr = "@." + g.init.strVal;
+                        break;
+                    default:
+                        initStr = "zeroinitializer";
+                        break;
+                }
+            } else {
+                initStr = "zeroinitializer";
+            }
+
+            os << "@_ipar_g_" << g.name << " = internal global " << llTypeStr(gt) << " " << initStr << "\n";
+        }
+        os << "\n";
+    }
+
     // Runtime declarations
     os << "declare void @print_string(ptr)\n"
        << "declare void @print_int(i64)\n"
@@ -175,6 +210,7 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
                     if (it != regTypes.end()) return it->second;
                     return fallback;
                 }
+                case IROperandKind::Global:    return LLType::Ptr;
                 case IROperandKind::Label:     return LLType::Void;
             }
             return fallback;
@@ -192,6 +228,8 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
                     return "@." + op.strVal;
                 case IROperandKind::Reg:
                     return sanitizeReg(op.strVal);
+                case IROperandKind::Global:
+                    return "@_ipar_g_" + op.strVal;
                 case IROperandKind::Label:
                     return op.strVal;
             }
@@ -261,22 +299,36 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
                     }
                     case IROpcode::Load: {
                         std::string dst = sanitizeReg(inst->dest.strVal);
-                        std::string ptrReg = sanitizeReg(inst->operands[0].strVal);
+                        bool isGlobal = (inst->operands[0].kind == IROperandKind::Global);
+                        std::string ptrReg = isGlobal ? ("@_ipar_g_" + inst->operands[0].strVal)
+                                                      : sanitizeReg(inst->operands[0].strVal);
                         LLType elemT = irTypeToLLType(inst->type);
-                        auto it = allocaElemTypes.find(ptrReg);
-                        if (it != allocaElemTypes.end()) {
-                            elemT = it->second;
+                        if (isGlobal) {
+                            auto git = globalTypes.find(inst->operands[0].strVal);
+                            if (git != globalTypes.end()) elemT = git->second;
+                        } else {
+                            auto it = allocaElemTypes.find(ptrReg);
+                            if (it != allocaElemTypes.end()) {
+                                elemT = it->second;
+                            }
                         }
                         os << "    " << dst << " = load " << llTypeStr(elemT) << ", ptr " << ptrReg << "\n";
                         regTypes[dst] = elemT;
                         break;
                     }
                     case IROpcode::Store: {
-                        std::string ptrReg = sanitizeReg(inst->operands[1].strVal);
+                        bool isGlobal = (inst->operands[1].kind == IROperandKind::Global);
+                        std::string ptrReg = isGlobal ? ("@_ipar_g_" + inst->operands[1].strVal)
+                                                      : sanitizeReg(inst->operands[1].strVal);
                         LLType elemT = irTypeToLLType(inst->type);
-                        auto it = allocaElemTypes.find(ptrReg);
-                        if (it != allocaElemTypes.end()) {
-                            elemT = it->second;
+                        if (isGlobal) {
+                            auto git = globalTypes.find(inst->operands[1].strVal);
+                            if (git != globalTypes.end()) elemT = git->second;
+                        } else {
+                            auto it = allocaElemTypes.find(ptrReg);
+                            if (it != allocaElemTypes.end()) {
+                                elemT = it->second;
+                            }
                         }
                         LLType srcT = operandType(inst->operands[0], elemT);
                         std::string val = operandValue(inst->operands[0], srcT);

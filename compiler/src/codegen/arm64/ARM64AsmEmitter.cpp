@@ -121,6 +121,19 @@ void ARM64AsmEmitter::emit(std::ostream& os) const {
             os << "\"\n";
         }
     }
+
+    if (!m_globals.empty()) {
+        os << "\n.section __DATA,__data\n";
+        os << ".p2align 3\n";
+        for (const auto& g : m_globals) {
+            os << "_ipar_g_" << g.name << ":\n";
+            if (g.isStringRef) {
+                os << "    .quad " << g.strLabel << "\n";
+            } else {
+                os << "    .quad " << g.intVal << "\n";
+            }
+        }
+    }
 }
 
 } // namespace ipar

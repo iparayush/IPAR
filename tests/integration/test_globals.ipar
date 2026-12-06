@@ -1,0 +1,19 @@
+const BASE = 100;
+let counter = 5;
+let computed = compute_start(7);
+
+fn compute_start(x: int) -> int {
+    return BASE + x;
+}
+
+fn bump(delta: int) {
+    counter = counter + delta;
+}
+
+fn main() {
+    println(BASE);
+    println(counter);
+    bump(12);
+    println(counter);
+    println(computed);
+}

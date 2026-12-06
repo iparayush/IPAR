@@ -447,6 +447,9 @@ int Driver::run(int argc, char* argv[]) {
         for (const auto& sc : codeGen.getStrings()) {
             asmEmitter.addString(sc);
         }
+        for (const auto& g : codeGen.getGlobals()) {
+            asmEmitter.addGlobal(g);
+        }
 
         if (opts.command == DriverCommand::EmitAsm) {
             if (!opts.outputFile.empty()) {
