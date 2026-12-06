@@ -1,47 +1,33 @@
 # IPAR Compiler Internals (`iparc`)
 
-This document describes the internal modules and design of the `iparc` native compiler.
+This document describes the internal modules of the `iparc` compiler (`compiler/src/`).
 
 ---
 
 ## Compiler Pipeline
 
-1. **Source Manager & Diagnostics (`diagnostics/`)**:
-   - `SourceLocation`: Line, column, byte offset, filename.
-   - `DiagnosticEngine`: Formats rust-style compiler errors with source line previews, caret underlines, error codes (`E0001` - `E2023`), and helpful hints.
+1. **Source Management & Diagnostics (`diagnostics/`)**:
+   - `SourceLocation`: Tracks line, column, length, and source file index.
+   - `DiagnosticEngine`: Multi-file source registry with line caching, TTY/`NO_COLOR` color detection, `--color=auto|always|never`, caret spans, and codes `E0001`–`E2035` + `W0001`.
 
-2. **Lexical Analysis (`lexer/`)**:
-   - `Lexer`: Scans the raw character stream into strongly-typed `Token` objects.
-   - Recognizes keywords, literals, punctuation, operators, escape codes, single-line `//` and multi-line `/* */` comments.
+2. **Driver, Formatter & REPL (`driver/`)**:
+   - `Driver`: CLI parsing (`build`, `run`, `check`, `emit-ir`, `emit-llvm`, `emit-asm`, `emit-obj`, `fmt`, `repl`, `doctor`, `version`, `help`), multi-file `import` loading with cycle detection (`E1008`, `E1009`), and toolchain dispatch.
+   - `Process`: `execvp`-based subprocess execution avoiding shell command injection or quoting bugs.
+   - `Formatter`: Deterministic source formatter backing `iparc fmt`.
 
-3. **Parser & AST (`parser/`, `ast/`)**:
-   - `Parser`: Recursive descent parser with operator precedence parsing for binary expressions.
-   - Produces strongly-typed AST nodes (`FunctionDecl`, `VarDeclStmt`, `IfStmt`, `WhileStmt`, `ForStmt`, `BinaryExpr`, `CallExpr`, etc.).
+3. **Lexical Analysis (`lexer/`)**:
+   - `Lexer`: Safe `unsigned char` scanning of identifiers, keywords, numbers, chars, strings, escapes, `//` and `/* */` comments.
 
-4. **Semantic Analysis (`semantic/`)**:
-   - `SemanticAnalyzer`: Implements two-pass AST validation:
-     - Pass 1: Global declarations and function signatures (supports out-of-order calls).
-     - Pass 2: Type checking, type inference, symbol scoping, variable initialization, const mutation prevention, return type checks.
+4. **Parser & AST (`parser/`, `ast/`)**:
+   - `Parser`: Recursive-descent + Pratt operator-precedence parser constructing AST nodes for globals, imports, structs, functions, control flow (`if`/`while`/`for`/`break`/`continue`), arrays, indexing, member access, compound updates, and literals.
 
-5. **Intermediate Representation (`ir/`)**:
-   - Target-independent 3-address quad code organized into basic blocks and functions.
-   - Instructions: `alloca`, `load`, `store`, `add`, `sub`, `mul`, `sdiv`, `srem`, `eq`, `ne`, `lt`, `gt`, `le`, `ge`, `cbr`, `br`, `ret`, `call`.
+5. **Semantic Analysis (`semantic/`)**:
+   - `SemanticAnalyzer`: Multi-pass validation covering struct definitions, globals, function overload signatures, lexical scopes, type inference, array/struct checks, return-path exhaustiveness (`E2022`), loop-context checks (`E2024`, `E2025`), and builtin signatures.
 
-6. **ARM64 Code Generation (`codegen/arm64/`)**:
-   - Lowers IPAR IR to ARM64 instructions complying with the **AAPCS64** procedure call standard.
-   - Generates 16-byte aligned stack frames, sets up FP/LR pair (`stp fp, lr, [sp, #-16]!`), allocates local slots, and teardown (`ldp fp, lr, [sp], #16`, `ret`).
-   - Translates branches to function-scoped local labels (`L_<func>_<block>`).
+6. **Intermediate Representation (`ir/`)**:
+   - `IRGenerator`: Emits 3-address SSA-style IR with hoisted entry-block `Alloca` instructions, short-circuit CFG lowering for `&&`/`||`, `L_for_step` loop continue targets, array/struct/string runtime lowering, and global declarations.
 
-7. **Binary Machine Code Encoding (`codegen/arm64/ARM64Encoder.cpp`)**:
-   - Converts `ARM64Instruction` instances directly into 32-bit little-endian machine instruction words:
-     - `RET`: `0xd65f03c0`
-     - `ADD/SUB`: shifted register and immediate forms
-     - `MUL/SDIV/MSUB`: hardware multiply, divide, and modulo
-     - `CMP/CSET`: condition testing and boolean flags
-     - `STP/LDP`: frame register pair management
-     - `LDR/STR`: load/store with signed/unsigned offsets
-     - `ADRP/ADD`: PC-relative literal address generation for strings
-
-8. **Mach-O Object Generation & Linking (`object/`, `linker/`)**:
-   - `MachOEmitter`: Generates 64-bit Mach-O relocatable object files (`MH_OBJECT`, `CPU_TYPE_ARM64`).
-   - `Linker`: Invokes the platform linker to link the object file with `libipar_runtime.a` into a final native executable binary.
+7. **Code Generation & Linking (`codegen/`, `object/`, `linker/`)**:
+   - `LLVMIRCodeGen` *(default)*: Emits host-triple LLVM IR targeting macOS and Linux via `clang` (`-O0`..`-O3`).
+   - `ARM64CodeGen` / `ARM64AsmEmitter` *(experimental, integer-only)*: Emits AAPCS64 assembly text (explicitly rejects `float` / `>8` args); `experimental/` archives unused early `MachOEmitter` and `ARM64Encoder` prototypes.
+   - `AssemblerDriver` & `Linker`: Invokes `clang` via `execvp` to compile LLVM IR / assembly and statically link `libipar_runtime.a`.

@@ -1,18 +1,21 @@
-# IPAR Language Specification
+# IPAR Language Guide
 
-This document details the syntax, types, semantics, and grammar of the **IPAR** language.
+This guide introduces IPAR `v0.1.0-alpha` syntax, types, control flow, data structures, and modules.
 
 ---
 
 ## 1. Program Structure
 
-An IPAR program consists of top-level function declarations (`fn`) and global variable declarations (`let`, `const`).
-
-The execution entry point is the `main` function:
+An IPAR file can contain `import` statements, `struct` declarations, top-level globals (`let` / `const`), and functions (`fn`). Standalone executables begin execution at `fn main()`:
 
 ```ipar
+import "math.ipar";
+
+const APP_VERSION: string = "0.1.0-alpha";
+
 fn main() {
-    print("Welcome to IPAR");
+    println("IPAR", APP_VERSION);
+    println("abs(-7) =", abs(-7));
 }
 ```
 
@@ -23,37 +26,34 @@ fn main() {
 | Type | Description | Example |
 | :--- | :--- | :--- |
 | `int` | 64-bit signed integer | `42`, `-100` |
-| `float` | 64-bit floating point number | `3.14159`, `0.5` |
-| `bool` | Boolean truth value | `true`, `false` |
-| `string` | UTF-8 null-terminated string pointer | `"Hello, world"` |
+| `float` | 64-bit IEEE-754 float | `3.14159`, `0.5` |
+| `bool` | Boolean value | `true`, `false` |
+| `string` | Null-terminated UTF-8 string | `"Hello, world"` |
 | `char` | 8-bit character | `'a'`, `'\n'` |
-| `void` | Absence of value | Return type of void functions |
+| `void` | Empty return type | `fn log() { ... }` |
+| `[T]` | Dynamic array of `T` | `let a: [int] = [1, 2];` |
+| `[T; N]` | Fixed-size array of length `N` | `let b: [int; 3] = [1, 2, 3];` |
+| `StructName` | User-defined `struct` | `Point { x: 1, y: 2 }` |
 
 ---
 
-## 3. Variables & Constants
-
-Variables are declared with `let` and constants with `const`:
+## 3. Variables, Constants, and Globals
 
 ```ipar
-// Type inference
-let x = 10;
-let name = "Ayush";
+let global_counter: int = 0;
+const MAX_ITEMS = 100;
 
-// Explicit type annotations
-let age: int = 20;
-let active: bool = true;
-let score: float = 98.5;
-
-// Constants (cannot be reassigned)
-const MAX_BUFFER = 1024;
+fn main() {
+    let name = "Ayush";          // Inferred as string
+    let active: bool = true;
+    global_counter += 1;
+    global_counter++;
+}
 ```
 
 ---
 
 ## 4. Functions
-
-Functions declare typed parameters and an optional return type using `->`. If omitted, the return type defaults to `void`.
 
 ```ipar
 fn add(a: int, b: int) -> int {
@@ -61,8 +61,7 @@ fn add(a: int, b: int) -> int {
 }
 
 fn greet(person: string) {
-    print("Hello, ");
-    println(person);
+    println("Hello,", person);
 }
 ```
 
@@ -70,9 +69,8 @@ fn greet(person: string) {
 
 ## 5. Control Flow
 
-### If / Else Conditions
-
 ```ipar
+// Conditionals
 if score >= 90 {
     println("Grade: A");
 } else if score >= 80 {
@@ -80,32 +78,62 @@ if score >= 90 {
 } else {
     println("Grade: C");
 }
-```
 
-### While Loops
-
-```ipar
-let count = 0;
-while count < 5 {
-    count = count + 1;
+// While loops with continue & break
+let i = 0;
+while i < 10 {
+    i++;
+    if i % 2 == 0 {
+        continue;
+    }
+    if i > 7 {
+        break;
+    }
+    println(i);
 }
+
+// Half-open integer range for-loops (0 through 9)
+for j in 0..10 {
+    print(j, " ");
+}
+println();
 ```
 
-### For Loops (Range Iteration)
+---
+
+## 6. Arrays, Structs, and Strings
 
 ```ipar
-for i in 0..10 {
-    print(i);
-    print(" ");
+struct Point {
+    x: int,
+    y: int,
+}
+
+fn move_right(p: Point, dx: int) {
+    p.x += dx;
+}
+
+fn main() {
+    let nums: [int] = [10, 20, 30];
+    push(nums, 40);
+    nums[0] = 5;
+    println("len:", len(nums), "last:", nums[3]);
+
+    let p = Point { x: 2, y: 5 };
+    move_right(p, 8);
+    println("Point:", p.x, p.y);
+
+    let msg = "Hello, " + "IPAR!";
+    println(substring(msg, 0, 5), len(msg), msg[7]);
 }
 ```
 
 ---
 
-## 6. Operators
+## 7. Operators
 
-- **Arithmetic**: `+`, `-`, `*`, `/`, `%`
-- **Comparison**: `==`, `!=`, `<`, `<=`, `>`, `>=`
-- **Logical**: `&&`, `||`, `!`
-- **Range**: `..`
-- **Assignment**: `=`
+- **Arithmetic**: `+`, `-`, `*`, `/`, `%` (binary `+` also concatenates strings)
+- **Assignment & Update**: `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--`
+- **Comparison**: `==`, `!=`, `<`, `<=`, `>`, `>=` (supports `int`, `float`, `string`; `==`/`!=` also support `bool` and `char`)
+- **Logical**: `&&`, `||` (short-circuiting), `!`
+- **Range & Member**: `..`, `.`

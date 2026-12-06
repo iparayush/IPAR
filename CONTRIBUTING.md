@@ -1,29 +1,32 @@
 # Contributing to IPAR
 
-We welcome contributions to the IPAR programming language and compiler.
+We welcome contributions to the IPAR programming language and `iparc` compiler.
 
 ## Prerequisites
 
-- macOS (Apple Silicon ARM64)
-- Apple Clang compiler supporting C++20 (`clang++ -std=c++20`)
-- Make (`/usr/bin/make`)
-- Python 3 for running test suite
+- **OS:** macOS (Apple Silicon / Intel) or Linux (x86_64 / aarch64)
+- **Toolchain:** C++20-capable `clang++`, `clang`, `ar`, and `make` (or `cmake` >= 3.20)
+- **Testing:** `python3` (for CLI integration tests)
 
 ## Development Workflow
 
-1. **Clone and build**:
+1. **Build compiler and runtime:**
    ```bash
-   ./build.sh
+   make
    ```
 
-2. **Run tests**:
+2. **Run both test suites:**
    ```bash
    make test
-   # or
    python3 tools/run_tests.py
    ```
 
-3. **Code style**:
-   - Write clean, modular C++20.
-   - Every compiler stage lives in its own dedicated directory (`lexer`, `parser`, `ast`, `semantic`, `ir`, `codegen`, `object`, `linker`, `driver`).
-   - All tests must pass before submitting contributions.
+3. **Add tests with every change:**
+   - Positive integration tests go in `tests/integration/`.
+   - Negative diagnostic tests go in `tests/semantic/`.
+   - Unit, diagnostic coverage, and fuzz tests live in `tests/cpp/test_main.cpp`.
+
+4. **Code style:**
+   - Write clean, modular C++20 without compiler warnings (`-Wall -Wextra`).
+   - Keep stages cleanly separated across `compiler/src/{diagnostics,lexer,ast,parser,semantic,ir,codegen,object,linker,driver}`.
+   - Both `make test` and `python3 tools/run_tests.py` must pass before committing.

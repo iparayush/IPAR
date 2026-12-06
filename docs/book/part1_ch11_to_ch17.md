@@ -330,10 +330,9 @@ Inside Loop at iteration 2
 
 ### Learning Objectives
 By the end of this chapter, you will:
-- Understand how strings are stored and manipulated in IPAR.
-- Learn the difference between string literals, pointer addresses, and character data.
-- Explore the **Planned Feature** specification for fixed arrays and slices (`[T]`).
-- Learn how collection memory is laid out in native machine code.
+- Understand how strings are stored and manipulated in IPAR (`len`, indexing, `substring`, conversions).
+- Use dynamic arrays (`[T]`) and fixed-size arrays (`[T; N]`) with `push()` and `len()`.
+- Understand runtime bounds checking on array and string indexing.
 
 ---
 
@@ -377,57 +376,31 @@ fn main() {
 
 ---
 
-### 13.3 Planned Feature: Arrays and Slices (`[T]`)
+### 13.3 Arrays (`[T]` and `[T; N]`)
 
-> [!NOTE]
-> **Status: Planned Feature (Roadmap for v0.2.0)**  
-> The following syntax is part of the approved IPAR language design specification and is currently being added to the compiler pipeline.
-
-In upcoming releases of IPAR, fixed-size arrays and dynamically sized slices will be declared using bracket syntax:
+IPAR supports both dynamically growable arrays (`[T]`) and fixed-size arrays (`[T; N]`):
 
 ```ipar
-// PLANNED FEATURE PREVIEW:
 fn main() {
-    let numbers: [int; 5] = [10, 20, 30, 40, 50];
-    println("First element:", numbers[0]);
+    let fixed: [int; 5] = [10, 20, 30, 40, 50];
+    println("First element:", fixed[0], "Length:", len(fixed));
 
-    for val in numbers {
-        println("Item:", val);
-    }
+    let items: [int] = [1, 2];
+    push(items, 3);
+    items[0] = 99;
+    println("Updated:", items[0], items[2]);
 }
 ```
 
-#### Memory Layout of Arrays:
-An array of 5 `int` values occupies a contiguous 40-byte block in memory (5 elements $\times$ 8 bytes):
+String operations in `v0.1.0-alpha` also support `len(s)`, indexing `s[i]` (returning `char`), `substring(s, start, length)`, `to_string(val)`, `parse_int(s)`, concatenation `+`, and comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`). Every array and string index checks `0 <= index < len` at runtime.
 
-```text
-Base Address (SP + 0):   [ Element 0: 10 ] (8 bytes)
-Base Address (SP + 8):   [ Element 1: 20 ] (8 bytes)
-Base Address (SP + 16):  [ Element 2: 30 ] (8 bytes)
-Base Address (SP + 24):  [ Element 3: 40 ] (8 bytes)
-Base Address (SP + 32):  [ Element 4: 50 ] (8 bytes)
-```
-
-Accessing `numbers[i]` translates into base-plus-offset addressing:  
-`LDR X0, [X1, X2, LSL #3]` (Load from address $X_1 + (X_2 \times 8)$).
-
----
-
-### 13.4 Practical Workaround in Current IPAR
-
-Until arrays are finalized in the compiler, multi-element processing can be cleanly modeled using functions and iteration:
+### 13.4 Iterating Over Arrays
 
 ```ipar
-fn get_student_score(id: int) -> int {
-    if id == 1 { return 95; }
-    if id == 2 { return 82; }
-    if id == 3 { return 78; }
-    return 0;
-}
-
 fn main() {
-    for student_id in 1..4 {
-        println("Student", student_id, "Score:", get_student_score(student_id));
+    let scores: [int] = [95, 82, 78, 91];
+    for i in 0..len(scores) {
+        println("Index", i, "Score:", scores[i]);
     }
 }
 ```
@@ -438,21 +411,22 @@ fn main() {
 
 | Error Message | Cause | Solution |
 | :--- | :--- | :--- |
-| `error [E1005]: Unexpected token '['` | Attempting to use unreleased array syntax in current compiler. | Use functions or variables while arrays are marked as Planned. |
+| `error [E2026]: Cannot infer type of empty array literal '[]'` | Empty literal `[]` has no element type. | Add an explicit type annotation: `let items: [int] = [];`. |
+| `error [E2028]: Cannot call 'push' on fixed-size array` | Called `push()` on `[T; N]`. | Declare the array as dynamic `[T]` instead. |
 | Unterminated string literal | Forgetting closing quote `"`. | Ensure all string literals have matching opening and closing double quotes. |
 
 ---
 
 ### Practical Exercises
-1. Create a program that prints a multi-line formatted string using newline escape characters `\n`.
-2. Model a lookup table of country codes to telephone prefixes using an IPAR function.
+1. Create a program that reverses an array of integers using indexing.
+2. Parse a numeric string with `parse_int`, compute its double, and convert back with `to_string`.
 
 ---
 
 ### Chapter Summary
-- `string` is a 64-bit pointer pointing to null-terminated UTF-8 byte buffers.
-- String literals reside in the read-only `__TEXT,__cstring` section of Mach-O binaries.
-- Arrays (`[T]`) are a planned feature with contiguous memory layout and $O(1)$ indexing.
+- `string` values support concatenation `+`, comparison operators, `len(s)`, indexing `s[i]`, `substring`, `to_string`, and `parse_int`.
+- `[T]` is a dynamically growable heap array supporting `push(arr, val)` and `len(arr)`.
+- `[T; N]` has fixed length `N` and checks element bounds at runtime.
 
 ---
 
@@ -484,16 +458,11 @@ Primitive types (`int`, `float`, `bool`) represent individual numbers or flags. 
 
 ---
 
-### 14.2 Planned Feature: Struct Declaration
+### 14.2 Declaring and Using Structs
 
-> [!NOTE]
-> **Status: Planned Feature (Roadmap for v0.2.0)**  
-> Structs are specified in `LANGUAGE_SPEC.md` and scheduled for compiler inclusion.
-
-The planned IPAR struct syntax is clean and familiar:
+In IPAR `v0.1.0-alpha`, `struct` definitions group heterogeneous fields under a custom type name:
 
 ```ipar
-// PLANNED FEATURE PREVIEW:
 struct Point {
     x: int,
     y: int,
@@ -505,10 +474,15 @@ struct Student {
     gpa: float,
 }
 
+fn translate(p: Point, dx: int, dy: int) {
+    p.x += dx;
+    p.y += dy;
+}
+
 fn main() {
     let p = Point { x: 10, y: 20 };
-    println("Point x:", p.x);
-    println("Point y:", p.y);
+    translate(p, 5, -3);
+    println("Point:", p.x, p.y); // Prints 15 17
 }
 ```
 
@@ -563,7 +537,8 @@ fn main() {
 
 | Error Message | Cause | Solution |
 | :--- | :--- | :--- |
-| `error [E1001]: Unexpected keyword 'struct'` | Attempting to compile `struct` before release of v0.2.0. | Use separate typed variables or helper functions. |
+| `error [E2033]: Missing field ...` | Struct literal omits a declared field. | Provide every field declared in the `struct`. |
+| `error [E2035]: Struct ... has no field named ...` | Typo in field name. | Match the exact field names declared on the `struct`. |
 
 ---
 
@@ -594,9 +569,9 @@ fn main() {
 ### Learning Objectives
 By the end of this chapter, you will:
 - Understand how the IPAR compiler detects, categorizes, and reports errors.
-- Read and understand IPAR error codes (`E0001` through `E2021`).
-- Understand how process exit codes communicate success or failure to the operating system.
-- Explore the **Planned Feature** specification for language-level error handling.
+- Read and understand IPAR diagnostic codes (`E0001` through `E2035`, `W0001`).
+- Use `panic()`, `assert()`, and `ipar_exit()` for runtime error handling.
+- Understand future roadmap support for algebraic `Result<T, E>` types.
 
 ---
 
@@ -638,22 +613,21 @@ error [E0012]: Undefined variable 'score'
 
 ---
 
-### 15.3 Process Exit Codes: `ipar_exit()`
+### 15.3 Runtime Error Handling: `panic()`, `assert()`, and `ipar_exit()`
 
-At the operating system level, an executable returns an integer exit code to the shell:
-- `0`: Success / normal termination.
-- Non-zero (`1`–`255`): An error occurred.
-
-IPAR provides `ipar_exit(code: int)` to exit immediately with a specific status:
+IPAR `v0.1.0-alpha` provides built-in runtime failure primitives alongside custom OS exit codes:
+- `assert(cond: bool, msg: string)`: If `cond` is `false`, prints `msg` and terminates with exit code `1`.
+- `panic(msg: string)` / `panic(msg: string, code: int)`: Prints a fatal message to `stderr` and exits immediately with status `1` (or `code`).
+- `ipar_exit(code: int)`: Exits immediately with status `code`.
 
 ```ipar
+fn divide(a: int, b: int) -> int {
+    assert(b != 0, "divisor must not be zero");
+    return a / b;
+}
+
 fn main() {
-    let status = 1;
-    if status != 0 {
-        println("Critical failure. Exiting...");
-        ipar_exit(1);
-    }
-    println("This line will never run.");
+    println("10 / 2 =", divide(10, 2));
 }
 ```
 
@@ -721,10 +695,9 @@ fn divide(a: int, b: int) -> Result<int, string> {
 
 ### Learning Objectives
 By the end of this chapter, you will:
-- Understand single-file compilation in the current IPAR compiler.
-- Learn best practices for structuring code inside `.ipar` source files.
-- Understand the **Planned Feature** specification for multi-file `import` modules.
-- Learn how the linker unites multiple Mach-O object files.
+- Organize IPAR code into reusable `.ipar` module files.
+- Import local modules and `stdlib/` files with `import "file.ipar";`.
+- Understand how `iparc` detects missing files (`E1009`) and circular imports (`E1008`).
 
 ---
 
@@ -764,28 +737,21 @@ fn main() {
 
 ---
 
-### 16.2 Planned Feature: The Module System (`import`)
+### 16.2 Importing Modules (`import "file.ipar";`)
 
-> [!NOTE]
-> **Status: Planned Feature (Roadmap for v0.3.0)**
-
-As programs grow into thousands of lines, multi-file module systems become necessary. IPAR plans module imports using the `import` keyword:
+IPAR `v0.1.0-alpha` supports multi-file compilation via quoted path imports. The compiler searches relative to the importing file first and falls back to `stdlib/`:
 
 ```ipar
-// PLANNED FEATURE PREVIEW:
-// File: math/geometry.ipar
-fn area(width: int, height: int) -> int {
-    return width * height;
-}
-
 // File: main.ipar
-import math.geometry;
+import "math.ipar";
+import "helpers/geometry.ipar";
 
 fn main() {
-    let a = geometry.area(10, 20);
-    println("Area:", a);
+    println("abs(-12) =", abs(-12));
 }
 ```
+
+Duplicate diamond imports are automatically deduplicated, missing imports emit `E1009`, and circular imports emit `E1008`.
 
 ---
 

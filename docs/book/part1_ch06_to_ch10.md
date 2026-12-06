@@ -317,15 +317,16 @@ When an expression contains multiple operators, the IPAR parser evaluates them b
 
 | Level | Operators | Description | Associativity |
 | :--- | :--- | :--- | :--- |
-| 1 (Highest) | `()`, function calls | Grouping and invocation | Left to right |
-| 2 | `!`, unary `-` | Logical NOT, negation | Right to left |
+| 1 (Highest) | `()`, `[]`, `.`, function calls, postfix `++`/`--` | Grouping, indexing, member access, invocation | Left to right |
+| 2 | `!`, unary `-`, prefix `++`/`--` | Logical NOT, negation, increment/decrement | Right to left |
 | 3 | `*`, `/`, `%` | Multiplicative | Left to right |
-| 4 | `+`, `-` | Additive | Left to right |
+| 4 | `+`, `-` | Additive (and string concatenation for `+`) | Left to right |
 | 5 | `..` | Range creation | Non-associative |
 | 6 | `<`, `<=`, `>`, `>=` | Relational comparison | Left to right |
 | 7 | `==`, `!=` | Equality | Left to right |
-| 8 | `&&` | Logical AND | Left to right |
-| 9 (Lowest) | `\|\|` | Logical OR | Left to right |
+| 8 | `&&` | Logical AND (short-circuiting) | Left to right |
+| 9 | `\|\|` | Logical OR (short-circuiting) | Left to right |
+| 10 (Lowest) | `=`, `+=`, `-=`, `*=`, `/=`, `%=` | Assignment and compound assignment | Right to left |
 
 Always use parentheses `()` when you wish to clarify or override evaluation order:
 
@@ -811,6 +812,24 @@ The expression `1..6` specifies a half-open range:
 - Starts at `1` (inclusive).
 - Stops before `6` (exclusive).
 - Values assumed by `i`: `1, 2, 3, 4, 5`.
+
+### 10.2.1 Loop Control: `break` and `continue`
+
+Inside any `while` or `for` loop, `continue` jumps immediately to the next iteration (running the `for` step increment first), while `break` exits the enclosing loop immediately:
+
+```ipar
+fn main() {
+    for i in 1..10 {
+        if i % 2 == 0 {
+            continue;
+        }
+        if i > 7 {
+            break;
+        }
+        println(i); // Prints 1, 3, 5, 7
+    }
+}
+```
 
 ---
 
