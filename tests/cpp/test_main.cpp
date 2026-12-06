@@ -221,6 +221,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid ipar_exit argument type");
     }
+    {
+        std::ifstream f("tests/semantic/err_logical_non_bool.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_logical_non_bool.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2005"), "Expected E2005 for logical op on non-bool");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -302,7 +310,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_strings.ipar", "hello world\ntrue\ntrue\nfalse\n"},
         {"tests/integration/test_return_paths.ipar", "10\n20\n"},
         {"tests/integration/test_exit.ipar", "before exit\n"},
-        {"tests/integration/test_loop_alloca.ipar", "499500\n"}
+        {"tests/integration/test_loop_alloca.ipar", "499500\n"},
+        {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

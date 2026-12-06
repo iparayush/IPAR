@@ -1,0 +1,25 @@
+let calls = 0;
+
+fn rhs_true() -> bool {
+    calls = calls + 1;
+    return true;
+}
+
+fn rhs_false() -> bool {
+    calls = calls + 1;
+    return false;
+}
+
+fn main() {
+    let a = false && rhs_true();
+    let b = true || rhs_false();
+    println(a);
+    println(b);
+    println(calls);
+
+    let c = true && rhs_true();
+    let d = false || rhs_false();
+    println(c);
+    println(d);
+    println(calls);
+}

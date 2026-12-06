@@ -167,6 +167,68 @@ void IRGenerator::visit(IdentifierExpr& node) {
 }
 
 void IRGenerator::visit(BinaryExpr& node) {
+    if (node.op == BinaryOp::And || node.op == BinaryOp::Or) {
+        std::string resPtr = "%sc_res_" + std::to_string(m_regCounter++);
+        emitAlloca(resPtr, IRType::I1);
+
+        node.lhs->accept(*this);
+        IROperand lhsVal = m_lastValue;
+
+        std::string rhsLbl = newLabel("L_sc_rhs");
+        std::string shortLbl = newLabel("L_sc_short");
+        std::string endLbl = newLabel("L_sc_end");
+
+        auto cbr = std::make_unique<IRInstruction>();
+        cbr->opcode = IROpcode::CondBr;
+        if (node.op == BinaryOp::And) {
+            cbr->operands = {lhsVal, IROperand::makeLabel(rhsLbl), IROperand::makeLabel(shortLbl)};
+        } else {
+            cbr->operands = {lhsVal, IROperand::makeLabel(shortLbl), IROperand::makeLabel(rhsLbl)};
+        }
+        emit(std::move(cbr));
+
+        // Short-circuit branch
+        auto shortBlock = m_currentFunction->getOrCreateBlock(shortLbl);
+        setBlock(shortBlock);
+        auto shortStore = std::make_unique<IRInstruction>();
+        shortStore->opcode = IROpcode::Store;
+        shortStore->type = IRType::I1;
+        shortStore->operands = {IROperand::makeImmInt(node.op == BinaryOp::And ? 0 : 1), IROperand::makeReg(resPtr)};
+        emit(std::move(shortStore));
+        auto brFromShort = std::make_unique<IRInstruction>();
+        brFromShort->opcode = IROpcode::Br;
+        brFromShort->operands = {IROperand::makeLabel(endLbl)};
+        emit(std::move(brFromShort));
+
+        // RHS evaluation branch
+        auto rhsBlock = m_currentFunction->getOrCreateBlock(rhsLbl);
+        setBlock(rhsBlock);
+        node.rhs->accept(*this);
+        IROperand rhsVal = m_lastValue;
+        auto rhsStore = std::make_unique<IRInstruction>();
+        rhsStore->opcode = IROpcode::Store;
+        rhsStore->type = IRType::I1;
+        rhsStore->operands = {rhsVal, IROperand::makeReg(resPtr)};
+        emit(std::move(rhsStore));
+        auto brFromRhs = std::make_unique<IRInstruction>();
+        brFromRhs->opcode = IROpcode::Br;
+        brFromRhs->operands = {IROperand::makeLabel(endLbl)};
+        emit(std::move(brFromRhs));
+
+        // Merge & load result
+        auto endBlock = m_currentFunction->getOrCreateBlock(endLbl);
+        setBlock(endBlock);
+        std::string dst = newReg();
+        auto loadRes = std::make_unique<IRInstruction>();
+        loadRes->opcode = IROpcode::Load;
+        loadRes->type = IRType::I1;
+        loadRes->dest = IROperand::makeReg(dst);
+        loadRes->operands = {IROperand::makeReg(resPtr)};
+        emit(std::move(loadRes));
+        m_lastValue = IROperand::makeReg(dst);
+        return;
+    }
+
     node.lhs->accept(*this);
     IROperand lhsVal = m_lastValue;
 
