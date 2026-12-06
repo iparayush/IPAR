@@ -115,7 +115,7 @@ Token Lexer::makeToken(TokenType type, std::string lexeme) {
 }
 
 Token Lexer::scanIdentifierOrKeyword() {
-    while (!isAtEnd() && (std::isalnum(peek()) || peek() == '_')) {
+    while (!isAtEnd() && (std::isalnum(static_cast<unsigned char>(peek())) || peek() == '_')) {
         advance();
     }
 
@@ -134,15 +134,15 @@ Token Lexer::scanIdentifierOrKeyword() {
 
 Token Lexer::scanNumber() {
     bool isFloat = false;
-    while (!isAtEnd() && std::isdigit(peek())) {
+    while (!isAtEnd() && std::isdigit(static_cast<unsigned char>(peek()))) {
         advance();
     }
 
     // Check if there is a fractional part (ensure not ..)
-    if (peek() == '.' && std::isdigit(peekNext())) {
+    if (peek() == '.' && std::isdigit(static_cast<unsigned char>(peekNext()))) {
         isFloat = true;
         advance(); // consume '.'
-        while (!isAtEnd() && std::isdigit(peek())) {
+        while (!isAtEnd() && std::isdigit(static_cast<unsigned char>(peek()))) {
             advance();
         }
     }
@@ -278,11 +278,11 @@ Token Lexer::nextToken() {
 
     char c = advance();
 
-    if (std::isalpha(c) || c == '_') {
+    if (std::isalpha(static_cast<unsigned char>(c)) || c == '_') {
         return scanIdentifierOrKeyword();
     }
 
-    if (std::isdigit(c)) {
+    if (std::isdigit(static_cast<unsigned char>(c))) {
         return scanNumber();
     }
 

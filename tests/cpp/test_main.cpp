@@ -125,6 +125,15 @@ void testLexerInvalidStringDiagnostic() {
     assertTrue(!diag.getDiagnostics().empty(), "Expected at least one diagnostic");
 }
 
+void testLexerNonAsciiBytesSafe() {
+    std::string src = "fn main() {\n    let s = \"\xC3\xA9\";\n    let \xFF = 1;\n}\n";
+    DiagnosticEngine diag(src, "utf8.ipar");
+    Lexer lexer(src, "utf8.ipar", diag);
+    auto tokens = lexer.tokenizeAll();
+    assertTrue(!tokens.empty() && tokens.back().type == TokenType::Eof, "Lexer should reach EOF safely");
+    assertTrue(hasDiagCode(diag, "E0009"), "Expected E0009 for raw non-ASCII identifier byte");
+}
+
 void testParserAndASTPrecedence() {
     std::string src = R"(
         fn compute(a: int, b: int) -> int {
@@ -393,6 +402,7 @@ int main() {
     std::vector<TestEntry> tests = {
         {"Lexer: tokens & source locations", testLexerTokensAndLocations},
         {"Lexer: invalid string diagnostic", testLexerInvalidStringDiagnostic},
+        {"Lexer: non-ASCII byte safety", testLexerNonAsciiBytesSafe},
         {"Parser/AST: operator precedence", testParserAndASTPrecedence},
         {"Parser: invalid syntax error", testInvalidSyntaxReportsError},
         {"Semantic: error codes (E0012/E2010/E2014/E2021)", testSemanticDiagnostics},
