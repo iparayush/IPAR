@@ -33,6 +33,8 @@ struct DriverOptions {
     bool isDebug{false};
     bool isRelease{true};
     bool isVerbose{false};
+    bool hasExplicitTarget{false};
+    int optLevel{2};
     ColorMode colorMode{ColorMode::Auto};
     bool hasCliError{false};
     std::string cliError;

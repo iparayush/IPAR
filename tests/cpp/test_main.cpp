@@ -4,6 +4,7 @@
 #include "ipar/semantic/SemanticAnalyzer.h"
 #include "ipar/ir/IRGenerator.h"
 #include "ipar/codegen/llvm/LLVMIRCodeGen.h"
+#include "ipar/driver/Driver.h"
 
 #include <array>
 #include <cstdio>
@@ -429,6 +430,8 @@ void testCLIMetaCommands() {
     assertTrue(help.exitCode == 0, "iparc --help failed");
     assertContains(help.output, "emit-llvm", "help output mentions emit-llvm");
     assertContains(help.output, "doctor", "help output mentions doctor");
+    assertContains(help.output, "experimental, integer-only", "help output marks ARM64 experimental integer-only");
+    assertContains(help.output, "-O1, -O2", "help output mentions -O1/-O2 flags");
 
     auto doc = runShell("./bin/iparc doctor");
     assertTrue(doc.exitCode == 0, "iparc doctor failed:\n" + doc.output);
@@ -544,8 +547,7 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_structs.ipar", "3\n4\n15\n3\n15\nbox\n3\n"},
         {"tests/integration/test_strings_ext.ipar", "12\nH\ntrue\nIPAR\n42!\ntrue\n1240\ntrue\ntrue\ntrue\ntrue\n"},
         {"tests/integration/test_panic.ipar", "assert passed\n"},
-        {"tests/integration/test_imports.ipar", "6\n8\n20\n"},
-        {"tests/integration/test_stdlib.ipar", "15\n4\n9\n1024\ntrue\ntrue\ntrue\n2\nababab\n16\n1\n9\ntrue\n2\ntrue\ntrue\nfile io ok\n"}
+        {"tests/integration/test_imports.ipar", "6\n8\n20\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
@@ -670,6 +672,40 @@ void testStdlibFloatMathLLVM() {
     fs::remove(tmpSrc, ec);
     assertTrue(res.exitCode == 0 && res.output == "3.5\n5\n1.5\n2.5\n",
                "Expected '3.5\\n5\\n1.5\\n2.5\\n', got: " + res.output);
+
+    auto stdRes = runShell("./bin/iparc run --backend=llvm tests/integration/test_stdlib.ipar");
+    assertTrue(stdRes.exitCode == 0 &&
+                   stdRes.output == "15\n4\n9\n1024\ntrue\ntrue\ntrue\n2\nababab\n16\n1\n9\ntrue\n2\ntrue\ntrue\nfile io ok\n",
+               "test_stdlib.ipar failed on llvm:\n" + stdRes.output);
+}
+
+void testBackendOptFlagsAndARM64Guards() {
+    fs::path tmpBin = fs::temp_directory_path() / ("ipar_opt_bin_" + std::to_string(ipar_test_pid()));
+    auto opt1 = runShell("./bin/iparc build -O1 --verbose examples/math.ipar -o \"" + tmpBin.string() + "\"");
+    assertTrue(opt1.exitCode == 0, "-O1 build failed:\n" + opt1.output);
+    assertContains(opt1.output, "-O1", "verbose build should pass -O1 to clang");
+    std::error_code ec;
+    fs::remove(tmpBin, ec);
+
+    auto opt2 = runShell("./bin/iparc run -O2 examples/add.ipar");
+    assertTrue(opt2.exitCode == 0 && opt2.output == "30", "-O2 run failed");
+
+    // Host target triple emitted by emit-llvm matches detectHostTarget()
+    auto llRes = runShell("./bin/iparc emit-llvm examples/hello.ipar");
+    assertTrue(llRes.exitCode == 0, "emit-llvm failed");
+    assertContains(llRes.output, "target triple = \"" + Driver::detectHostTarget() + "\"",
+                   "emit-llvm uses host target triple");
+
+    // Experimental ARM64 backend rejects float with clear diagnostic
+    fs::path tmpFloat = fs::temp_directory_path() / ("ipar_arm64_float_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpFloat);
+        out << "fn main() {\n    let x = 1.5;\n    println(x);\n}\n";
+    }
+    auto armRes = runShell("./bin/iparc build --backend=arm64 \"" + tmpFloat.string() + "\"");
+    fs::remove(tmpFloat, ec);
+    assertTrue(armRes.exitCode != 0, "Expected ARM64 backend to reject float cleanly");
+    assertContains(armRes.output, "integer-only", "ARM64 float error message");
 }
 
 } // namespace
@@ -698,7 +734,8 @@ int main() {
         {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution},
         {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays},
         {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime},
-        {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM}
+        {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM},
+        {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards}
     };
 
     int passed = 0;

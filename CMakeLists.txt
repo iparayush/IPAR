@@ -79,6 +79,7 @@ include(GNUInstallDirs)
 install(TARGETS iparc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(TARGETS ipar_runtime ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES runtime/include/ipar_runtime.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/ipar)
+install(DIRECTORY stdlib DESTINATION ${CMAKE_INSTALL_DATADIR}/ipar FILES_MATCHING PATTERN "*.ipar")
 
 # Native C++ tests (zero Python)
 if(IPAR_BUILD_TESTS)

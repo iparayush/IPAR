@@ -79,15 +79,16 @@ bool AssemblerDriver::assemble(const std::string& asmSource, const std::string& 
 bool AssemblerDriver::assembleLLVMIR(const std::string& llvmIR,
                                      const std::string& objectPath,
                                      const std::string& targetTriple,
+                                     int optLevel,
                                      bool isDebug,
                                      bool isVerbose,
                                      std::string& errorMsg) {
     std::vector<std::string> flags;
+    if (optLevel < 0) optLevel = 0;
+    if (optLevel > 3) optLevel = 3;
+    flags.push_back("-O" + std::to_string(optLevel));
     if (isDebug) {
-        flags.push_back("-O0");
         flags.push_back("-g");
-    } else {
-        flags.push_back("-O2");
     }
     if (!targetTriple.empty()) {
         flags.push_back("-target");

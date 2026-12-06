@@ -46,8 +46,14 @@ void ARM64AsmEmitter::emit(std::ostream& os) const {
                        << ", " << arm64RegName(inst.rm) << "\n";
                     break;
                 case ARM64Opcode::SubImm:
-                    os << "    sub " << arm64RegName(inst.rd) << ", " << arm64RegName(inst.rn)
-                       << ", #" << inst.imm << "\n";
+                    if (inst.imm >= 0 && inst.imm <= 4095) {
+                        os << "    sub " << arm64RegName(inst.rd) << ", " << arm64RegName(inst.rn)
+                           << ", #" << inst.imm << "\n";
+                    } else {
+                        os << "    mov x16, #" << inst.imm << "\n";
+                        os << "    sub " << arm64RegName(inst.rd) << ", " << arm64RegName(inst.rn)
+                           << ", x16\n";
+                    }
                     break;
                 case ARM64Opcode::Mul:
                     os << "    mul " << arm64RegName(inst.rd) << ", " << arm64RegName(inst.rn)

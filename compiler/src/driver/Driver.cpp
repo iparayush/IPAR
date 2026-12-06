@@ -257,8 +257,10 @@ void Driver::printHelp() {
               << "    help               Print this help message\n\n"
               << "OPTIONS:\n"
               << "    -o, --output <file>        Specify output file name\n"
-              << "    --backend <llvm|arm64>     Select codegen backend (default: llvm)\n"
+              << "    --backend <llvm|arm64>     Select codegen backend (default: llvm;\n"
+              << "                               arm64 is experimental, integer-only)\n"
               << "    --target <triple>          Target triple (default: " << detectHostTarget() << ")\n"
+              << "    -O0, -O1, -O2, -O3         Set optimization level (default: -O2)\n"
               << "    --debug                    Include debug information (-O0 -g)\n"
               << "    --release                  Build in release mode (-O2, default)\n"
               << "    --color=<when>             Color diagnostics: auto, always, never\n"
@@ -275,7 +277,7 @@ void Driver::printHelp() {
 
 void Driver::printVersion() {
     std::cout << "iparc version 0.1.0-alpha (" << detectHostTarget() << ")\n"
-              << "IPAR Native Systems Programming Language Compiler (LLVM + Native ARM64)\n";
+              << "IPAR Native Systems Programming Language Compiler (LLVM default; ARM64 experimental, integer-only)\n";
 }
 
 std::string Driver::findRuntimeLib() {
@@ -439,6 +441,7 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
                 return opts;
             }
             opts.target = argv[++i];
+            opts.hasExplicitTarget = true;
         } else if (arg == "--backend") {
             if (i + 1 >= argc) {
                 opts.hasCliError = true;
@@ -477,9 +480,19 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
         } else if (arg == "--debug") {
             opts.isDebug = true;
             opts.isRelease = false;
+            opts.optLevel = 0;
         } else if (arg == "--release") {
             opts.isRelease = true;
             opts.isDebug = false;
+            opts.optLevel = 2;
+        } else if (arg == "-O0") {
+            opts.optLevel = 0;
+        } else if (arg == "-O1") {
+            opts.optLevel = 1;
+        } else if (arg == "-O2") {
+            opts.optLevel = 2;
+        } else if (arg == "-O3") {
+            opts.optLevel = 3;
         } else if (arg == "--verbose") {
             opts.isVerbose = true;
         } else if (arg == "--color") {
@@ -626,6 +639,38 @@ int Driver::run(int argc, char* argv[]) {
 
     // 5. Code Generation & 6. Object Generation
     if (opts.command == DriverCommand::EmitAsm || opts.backend == BackendKind::ARM64) {
+        for (const auto& fn : irModule->functions) {
+            if (fn->params.size() > 8) {
+                std::cerr << "error: ARM64 backend is experimental and supports at most 8 parameters (function '"
+                          << fn->name << "' has " << fn->params.size() << "); use '--backend=llvm'\n";
+                return 1;
+            }
+            if (fn->returnType == IRType::F64) {
+                std::cerr << "error: ARM64 backend is experimental and integer-only (float return in '"
+                          << fn->name << "'); use '--backend=llvm'\n";
+                return 1;
+            }
+            for (const auto& p : fn->params) {
+                if (p.second == IRType::F64) {
+                    std::cerr << "error: ARM64 backend is experimental and integer-only (float parameter in '"
+                              << fn->name << "'); use '--backend=llvm'\n";
+                    return 1;
+                }
+            }
+            for (const auto& b : fn->blocks) {
+                for (const auto& inst : b->instructions) {
+                    bool hasFloat = (inst->type == IRType::F64);
+                    for (const auto& op : inst->operands) {
+                        if (op.kind == IROperandKind::ImmFloat) hasFloat = true;
+                    }
+                    if (hasFloat) {
+                        std::cerr << "error: ARM64 backend is experimental and integer-only ('float' is not supported); use '--backend=llvm'\n";
+                        return 1;
+                    }
+                }
+            }
+        }
+
         ARM64CodeGen codeGen(*irModule);
         codeGen.generate();
 
@@ -661,7 +706,8 @@ int Driver::run(int argc, char* argv[]) {
         LLVMIRCodeGen llvmGen(*irModule, opts.target);
         std::string llvmIR = llvmGen.generate();
         std::string llvmError;
-        if (!AssemblerDriver::assembleLLVMIR(llvmIR, objPath, opts.target, opts.isDebug, opts.isVerbose, llvmError)) {
+        std::string clangTarget = opts.hasExplicitTarget ? opts.target : "";
+        if (!AssemblerDriver::assembleLLVMIR(llvmIR, objPath, clangTarget, opts.optLevel, opts.isDebug, opts.isVerbose, llvmError)) {
             std::cerr << "\033[1;31merror:\033[0m LLVM IR compilation failed:\n" << llvmError << "\n";
             return 1;
         }
@@ -685,7 +731,7 @@ int Driver::run(int argc, char* argv[]) {
     lcfg.objectFilePath = objPath;
     lcfg.outputPath = exePath;
     lcfg.runtimeLibPath = runtimeLib;
-    lcfg.targetTriple = (opts.backend == BackendKind::LLVM) ? opts.target : "";
+    lcfg.targetTriple = (opts.backend == BackendKind::LLVM && opts.hasExplicitTarget) ? opts.target : "";
     lcfg.isVerbose = opts.isVerbose;
 
     std::string linkError;

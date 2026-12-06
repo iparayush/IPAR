@@ -10,6 +10,7 @@ public:
     static bool assembleLLVMIR(const std::string& llvmIR,
                                const std::string& objectPath,
                                const std::string& targetTriple,
+                               int optLevel,
                                bool isDebug,
                                bool isVerbose,
                                std::string& errorMsg);
