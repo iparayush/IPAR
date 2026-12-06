@@ -336,6 +336,29 @@ std::unique_ptr<Expr> Parser::parseAssignment() {
         }
 
         m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable identifier");
+    } else if (match({TokenType::PlusEqual, TokenType::MinusEqual, TokenType::StarEqual,
+                      TokenType::SlashEqual, TokenType::PercentEqual})) {
+        TokenType opTok = previous().type;
+        SourceLocation loc = previous().location;
+        BinaryOp binOp = BinaryOp::Add;
+        switch (opTok) {
+            case TokenType::PlusEqual: binOp = BinaryOp::Add; break;
+            case TokenType::MinusEqual: binOp = BinaryOp::Sub; break;
+            case TokenType::StarEqual: binOp = BinaryOp::Mul; break;
+            case TokenType::SlashEqual: binOp = BinaryOp::Div; break;
+            case TokenType::PercentEqual: binOp = BinaryOp::Mod; break;
+            default: break;
+        }
+        auto rhs = parseAssignment();
+        IdentifierExpr* id = dynamic_cast<IdentifierExpr*>(expr.get());
+        if (id) {
+            auto lhsRead = std::make_unique<IdentifierExpr>(id->name, id->location);
+            auto combined = std::make_unique<BinaryExpr>(binOp, std::move(lhsRead), std::move(rhs), loc);
+            return std::make_unique<AssignExpr>(id->name, std::move(combined), loc);
+        }
+
+        m_diag.error("E1006", "Invalid compound assignment target", loc, 2,
+                     "can only apply compound assignment to a variable identifier");
     }
 
     return expr;
@@ -457,6 +480,16 @@ std::unique_ptr<Expr> Parser::parseUnary() {
         auto opnd = parseUnary();
         return std::make_unique<UnaryExpr>(UnaryOp::Not, std::move(opnd), loc);
     }
+    if (match({TokenType::PlusPlus, TokenType::MinusMinus})) {
+        bool isInc = (previous().type == TokenType::PlusPlus);
+        SourceLocation loc = previous().location;
+        if (match(TokenType::Identifier)) {
+            return std::make_unique<UpdateExpr>(previous().lexeme, isInc, true, loc);
+        }
+        m_diag.error("E1006", "Invalid increment/decrement target", loc, 2,
+                     "use '++' or '--' with a variable identifier");
+        return std::make_unique<IntLiteralExpr>(0, loc);
+    }
 
     return parsePrimary();
 }
@@ -495,6 +528,11 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
             }
             consume(TokenType::RParen, "Expected ')' after function arguments");
             return std::make_unique<CallExpr>(name, std::move(args), loc);
+        }
+
+        if (match({TokenType::PlusPlus, TokenType::MinusMinus})) {
+            bool isInc = (previous().type == TokenType::PlusPlus);
+            return std::make_unique<UpdateExpr>(name, isInc, false, loc);
         }
 
         return std::make_unique<IdentifierExpr>(name, loc);

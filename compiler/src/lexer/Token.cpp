@@ -35,6 +35,13 @@ std::string_view tokenTypeToString(TokenType type) {
         case TokenType::Star: return "*";
         case TokenType::Slash: return "/";
         case TokenType::Percent: return "%";
+        case TokenType::PlusEqual: return "+=";
+        case TokenType::MinusEqual: return "-=";
+        case TokenType::StarEqual: return "*=";
+        case TokenType::SlashEqual: return "/=";
+        case TokenType::PercentEqual: return "%=";
+        case TokenType::PlusPlus: return "++";
+        case TokenType::MinusMinus: return "--";
         case TokenType::Equal: return "=";
         case TokenType::EqualEqual: return "==";
         case TokenType::NotEqual: return "!=";

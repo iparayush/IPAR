@@ -1,0 +1,29 @@
+fn main() {
+    let x = 10;
+    x += 5;
+    println(x);
+    x -= 3;
+    println(x);
+    x *= 4;
+    println(x);
+    x /= 6;
+    println(x);
+    x %= 5;
+    println(x);
+
+    let a = x++;
+    println(a);
+    println(x);
+
+    let b = ++x;
+    println(b);
+    println(x);
+
+    x--;
+    --x;
+    println(x);
+
+    let msg = "hi";
+    msg += "!";
+    println(msg);
+}

@@ -1,0 +1,4 @@
+fn main() {
+    const C = 10;
+    C += 5;
+}

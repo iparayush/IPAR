@@ -308,6 +308,30 @@ void SemanticAnalyzer::visit(AssignExpr& node) {
     node.inferredType = sym->type;
 }
 
+void SemanticAnalyzer::visit(UpdateExpr& node) {
+    const VariableSymbol* sym = m_currentScope->lookupVariable(node.name);
+    if (!sym) {
+        m_diag.error("E0012", "undefined variable '" + node.name + "'",
+                     node.location, node.name.length(),
+                     "declare '" + node.name + "' before updating it");
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    if (sym->isConst) {
+        m_diag.error("E2010", "Cannot mutate constant '" + node.name + "'",
+                     node.location, node.name.length(), "variable was declared as 'const'");
+    }
+
+    if (!sym->type->isInt() && !sym->type->isFloat()) {
+        m_diag.error("E2002", std::string("Operator '") + (node.isIncrement ? "++" : "--") +
+                                  "' requires numeric variable, got " + sym->type->name,
+                     node.location, node.name.length());
+    }
+
+    node.inferredType = sym->type;
+}
+
 void SemanticAnalyzer::visit(RangeExpr& node) {
     node.start->accept(*this);
     node.end->accept(*this);

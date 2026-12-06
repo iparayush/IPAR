@@ -390,6 +390,36 @@ void IRGenerator::visit(AssignExpr& node) {
     m_lastValue = val;
 }
 
+void IRGenerator::visit(UpdateExpr& node) {
+    IROperand varPtr = lookupVar(node.name);
+    IRType irT = astTypeToIRType(node.inferredType.get());
+
+    std::string oldReg = newReg();
+    auto loadInst = std::make_unique<IRInstruction>();
+    loadInst->opcode = IROpcode::Load;
+    loadInst->type = irT;
+    loadInst->dest = IROperand::makeReg(oldReg);
+    loadInst->operands = {varPtr};
+    emit(std::move(loadInst));
+
+    IROperand one = (irT == IRType::F64) ? IROperand::makeImmFloat(1.0) : IROperand::makeImmInt(1);
+    std::string newRegName = newReg();
+    auto arithInst = std::make_unique<IRInstruction>();
+    arithInst->opcode = node.isIncrement ? IROpcode::Add : IROpcode::Sub;
+    arithInst->type = irT;
+    arithInst->dest = IROperand::makeReg(newRegName);
+    arithInst->operands = {IROperand::makeReg(oldReg), one};
+    emit(std::move(arithInst));
+
+    auto storeInst = std::make_unique<IRInstruction>();
+    storeInst->opcode = IROpcode::Store;
+    storeInst->type = irT;
+    storeInst->operands = {IROperand::makeReg(newRegName), varPtr};
+    emit(std::move(storeInst));
+
+    m_lastValue = IROperand::makeReg(node.isPrefix ? newRegName : oldReg);
+}
+
 void IRGenerator::visit(RangeExpr& node) {
     (void)node;
     // Handled in ForStmt

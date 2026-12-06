@@ -295,6 +295,22 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2025"), "Expected E2025 for continue outside loop");
     }
+    {
+        std::ifstream f("tests/semantic/err_compound_const.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_compound_const.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2010"), "Expected E2010 for const compound assignment");
+    }
+    {
+        std::ifstream f("tests/semantic/err_inc_non_numeric.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_inc_non_numeric.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2002"), "Expected E2002 for increment on bool");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -434,7 +450,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_exit.ipar", "before exit\n"},
         {"tests/integration/test_loop_alloca.ipar", "499500\n"},
         {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"},
-        {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"}
+        {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"},
+        {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

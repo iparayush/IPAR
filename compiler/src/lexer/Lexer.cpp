@@ -298,12 +298,23 @@ Token Lexer::nextToken() {
         case ':': return makeToken(TokenType::Colon, ":");
         case ';': return makeToken(TokenType::Semicolon, ";");
         case ',': return makeToken(TokenType::Comma, ",");
-        case '+': return makeToken(TokenType::Plus, "+");
-        case '*': return makeToken(TokenType::Star, "*");
-        case '/': return makeToken(TokenType::Slash, "/");
-        case '%': return makeToken(TokenType::Percent, "%");
+        case '+':
+            if (match('+')) return makeToken(TokenType::PlusPlus, "++");
+            if (match('=')) return makeToken(TokenType::PlusEqual, "+=");
+            return makeToken(TokenType::Plus, "+");
+        case '*':
+            if (match('=')) return makeToken(TokenType::StarEqual, "*=");
+            return makeToken(TokenType::Star, "*");
+        case '/':
+            if (match('=')) return makeToken(TokenType::SlashEqual, "/=");
+            return makeToken(TokenType::Slash, "/");
+        case '%':
+            if (match('=')) return makeToken(TokenType::PercentEqual, "%=");
+            return makeToken(TokenType::Percent, "%");
         case '-':
             if (match('>')) return makeToken(TokenType::Arrow, "->");
+            if (match('-')) return makeToken(TokenType::MinusMinus, "--");
+            if (match('=')) return makeToken(TokenType::MinusEqual, "-=");
             return makeToken(TokenType::Minus, "-");
         case '=':
             if (match('=')) return makeToken(TokenType::EqualEqual, "==");

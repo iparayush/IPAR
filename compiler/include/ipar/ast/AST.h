@@ -159,6 +159,15 @@ struct AssignExpr : public Expr {
     void accept(ASTVisitor& visitor) override;
 };
 
+struct UpdateExpr : public Expr {
+    std::string name;
+    bool isIncrement{true};
+    bool isPrefix{false};
+    UpdateExpr(std::string n, bool inc, bool pre, SourceLocation loc)
+        : name(std::move(n)), isIncrement(inc), isPrefix(pre) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
 struct RangeExpr : public Expr {
     std::unique_ptr<Expr> start;
     std::unique_ptr<Expr> end;
@@ -274,6 +283,7 @@ public:
     virtual void visit(UnaryExpr& node) = 0;
     virtual void visit(CallExpr& node) = 0;
     virtual void visit(AssignExpr& node) = 0;
+    virtual void visit(UpdateExpr& node) = 0;
     virtual void visit(RangeExpr& node) = 0;
 
     virtual void visit(BlockStmt& node) = 0;

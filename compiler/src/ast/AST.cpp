@@ -39,6 +39,7 @@ void BinaryExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void UnaryExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void CallExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void AssignExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void UpdateExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void RangeExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 
 void BlockStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }

@@ -48,6 +48,13 @@ enum class TokenType {
     Star,          // *
     Slash,         // /
     Percent,       // %
+    PlusEqual,     // +=
+    MinusEqual,    // -=
+    StarEqual,     // *=
+    SlashEqual,    // /=
+    PercentEqual,  // %=
+    PlusPlus,      // ++
+    MinusMinus,    // --
     Equal,         // =
     EqualEqual,    // ==
     NotEqual,      // !=
