@@ -736,6 +736,48 @@ void testFormatterCLI() {
     assertTrue(res.output == expected, "Unexpected fmt output:\n" + res.output);
 }
 
+void testLexerParserCodegenEdgeCases() {
+    // Empty file must lex and parse cleanly with zero errors
+    {
+        std::ifstream f("tests/lexer/test_empty.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "test_empty.ipar");
+        auto prog = parseAndCheck(ss.str(), diag);
+        assertTrue(prog != nullptr && prog->functions.empty() && !diag.hasErrors(),
+                   "Empty file should parse cleanly");
+    }
+
+    // Chars, escapes, block comments, huge int64 literals
+    {
+        auto res = runShell("./bin/iparc run --backend=llvm tests/lexer/test_chars_escapes_comments.ipar");
+        assertTrue(res.exitCode == 0, "Chars/escapes/comments test failed:\n" + res.output);
+        assertTrue(res.output == "a\nesc:\t\"ok\"\\\ntrue\ntrue\ntrue\ntrue\n1000000000000\ntrue\n",
+                   "Unexpected chars/escapes output:\n" + res.output);
+    }
+
+    // Unary minus, logical ops, nested loops, deep recursion
+    {
+        auto res = runShell("./bin/iparc run --backend=llvm tests/parser/test_unary_logical_precedence.ipar");
+        assertTrue(res.exitCode == 0, "Unary/logical/nested test failed:\n" + res.output);
+        assertTrue(res.output == "7\ntrue\ntrue\n30\n11325\n",
+                   "Unexpected unary/logical output:\n" + res.output);
+    }
+
+    // Codegen edge cases + emit-ir, emit-llvm, emit-asm, emit-obj
+    {
+        auto res = runShell("./bin/iparc run --backend=llvm tests/codegen/test_codegen_edge_cases.ipar");
+        assertTrue(res.exitCode == 0 && res.output == "7.5\n201\n",
+                   "Unexpected codegen edge case output:\n" + res.output);
+
+        fs::path tmpObj = fs::temp_directory_path() / ("ipar_edge_" + std::to_string(ipar_test_pid()) + ".o");
+        auto objRes = runShell("./bin/iparc emit-obj tests/codegen/test_codegen_edge_cases.ipar -o \"" + tmpObj.string() + "\"");
+        assertTrue(objRes.exitCode == 0 && fs::exists(tmpObj), "emit-obj failed");
+        std::error_code ec;
+        fs::remove(tmpObj, ec);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -765,7 +807,8 @@ int main() {
         {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM},
         {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards},
         {"E2E: interactive REPL evaluation", testReplExecution},
-        {"E2E: iparc fmt source formatter", testFormatterCLI}
+        {"E2E: iparc fmt source formatter", testFormatterCLI},
+        {"E2E: lexer, parser & codegen edge cases", testLexerParserCodegenEdgeCases}
     };
 
     int passed = 0;

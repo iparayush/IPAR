@@ -1,0 +1,16 @@
+fn ack_like(n: int) -> int {
+    if n <= 0 {
+        return 1;
+    }
+    return 1 + ack_like(n - 1);
+}
+
+fn main() {
+    let acc = 0.0;
+    for i in 1..6 {
+        let f = 1.5;
+        acc += f;
+    }
+    println(acc);
+    println(ack_like(200));
+}

@@ -1,0 +1,22 @@
+/* Multi-line
+   block comment test */
+fn main() {
+    // Single-line comment
+    let c1: char = 'a';
+    let c2: char = '\n';
+    let c3: char = '\t';
+    let c4: char = '\'';
+    let c5: char = '\\';
+    let c6: char = '\0';
+    let big: int = 1000000000000;
+    let max_i64: int = 9223372036854775807;
+    print(c1);
+    print(c2);
+    println("esc:\t\"ok\"\\");
+    println(c3 == '\t');
+    println(c4 == '\'');
+    println(c5 == '\\');
+    println(c6 == '\0');
+    println(big);
+    println(max_i64 > big);
+}

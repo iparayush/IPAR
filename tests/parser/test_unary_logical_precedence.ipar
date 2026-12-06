@@ -1,0 +1,27 @@
+fn sum_down(n: int) -> int {
+    if n <= 0 {
+        return 0;
+    }
+    return n + sum_down(n - 1);
+}
+
+fn main() {
+    let a = -5;
+    let b = -(-12);
+    let neg_sum = a + b;
+    println(neg_sum);
+
+    let t = true;
+    let f = false;
+    println(!f && (t || f));
+    println(!(t && f));
+
+    let nested = 0;
+    for i in 0..4 {
+        for j in 0..3 {
+            nested += i + j;
+        }
+    }
+    println(nested);
+    println(sum_down(150));
+}
