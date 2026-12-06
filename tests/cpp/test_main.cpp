@@ -344,6 +344,32 @@ void testBuildAndRunShowHello() {
     assertTrue(execRes.output == "Hello, World!\n", "Expected 'Hello, World!\\n', got: " + execRes.output);
 }
 
+void testExecvpHandlesSpacesAndMetacharacters() {
+    fs::path tmpDir = fs::temp_directory_path() / ("ipar space dir " + std::to_string(ipar_test_pid()));
+    fs::create_directories(tmpDir);
+    fs::path sentinel = fs::current_path() / ("ipar_injected_" + std::to_string(ipar_test_pid()));
+    fs::path tmpSrc = tmpDir / ("hello $(touch " + sentinel.filename().string() + ").ipar");
+    fs::path tmpBin = tmpDir / "out bin $test";
+
+    {
+        std::ofstream out(tmpSrc);
+        assertTrue(out.is_open(), "Failed to create test source file");
+        out << "fn main() {\n    println(\"safe execvp\");\n}\n";
+    }
+
+    auto buildRes = runShell("./bin/iparc build '" + tmpSrc.string() + "' -o '" + tmpBin.string() + "'");
+    assertTrue(buildRes.exitCode == 0, "Build with spaces/metacharacters failed:\n" + buildRes.output);
+    assertTrue(fs::exists(tmpBin), "Expected output binary with spaces/metacharacters to exist");
+    assertTrue(!fs::exists(sentinel), "Shell injection sentinel must not exist");
+
+    auto execRes = runShell("'" + tmpBin.string() + "'");
+    std::error_code ec;
+    fs::remove_all(tmpDir, ec);
+    fs::remove(sentinel, ec);
+    assertTrue(execRes.exitCode == 0 && execRes.output == "safe execvp\n",
+               "Unexpected execution output: " + execRes.output);
+}
+
 void testIntegrationProgramsBothBackends() {
     struct Case {
         std::string file;
@@ -450,6 +476,7 @@ int main() {
         {"IR: alloca instructions hoisted to entry block", testAllocaHoistedToEntry},
         {"CLI: --version, --help, doctor", testCLIMetaCommands},
         {"E2E: build & run Show(\"Hello, World!\")", testBuildAndRunShowHello},
+        {"E2E: execvp safety with spaces & metacharacters", testExecvpHandlesSpacesAndMetacharacters},
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
         {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution}
     };

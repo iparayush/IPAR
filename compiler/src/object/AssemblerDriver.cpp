@@ -1,10 +1,8 @@
 #include "ipar/object/AssemblerDriver.h"
-#include <array>
-#include <cstdio>
+#include "ipar/driver/Process.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <sstream>
 
 #if defined(_WIN32)
 #include <process.h>
@@ -24,7 +22,7 @@ bool writeTempAndRun(const std::string& content,
                      const std::string& suffix,
                      const std::string& langFlag,
                      const std::string& objectPath,
-                     const std::string& extraFlags,
+                     const std::vector<std::string>& extraFlags,
                      bool isVerbose,
                      std::string& errorMsg) {
     fs::path tmpDir = fs::temp_directory_path();
@@ -40,45 +38,32 @@ bool writeTempAndRun(const std::string& content,
         out << content;
     }
 
-    std::ostringstream cmd;
-    cmd << "clang -c -x " << langFlag << " ";
-    if (!extraFlags.empty()) {
-        cmd << extraFlags << " ";
+    std::vector<std::string> args = {"clang", "-c", "-x", langFlag};
+    for (const auto& f : extraFlags) {
+        args.push_back(f);
     }
-    cmd << "\"" << tmpPath.string() << "\" -o \"" << objectPath << "\" 2>&1";
+    args.push_back(tmpPath.string());
+    args.push_back("-o");
+    args.push_back(objectPath);
 
     if (isVerbose) {
-        std::cout << "[iparc] Backend compile: " << cmd.str() << "\n";
+        std::cout << "[iparc] Backend compile:";
+        for (const auto& a : args) {
+            std::cout << " " << a;
+        }
+        std::cout << "\n";
     }
 
-    std::array<char, 256> buffer;
-    std::string result;
-#if defined(_WIN32)
-    FILE* pipe = _popen(cmd.str().c_str(), "r");
-#else
-    FILE* pipe = popen(cmd.str().c_str(), "r");
-#endif
-    if (!pipe) {
-        std::error_code ec;
-        fs::remove(tmpPath, ec);
-        errorMsg = "Failed to invoke clang backend";
-        return false;
-    }
-
-    while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
-        result += buffer.data();
-    }
-
-#if defined(_WIN32)
-    int rc = _pclose(pipe);
-#else
-    int rc = pclose(pipe);
-#endif
+    ProcessResult res = runProcessCapture(args);
     std::error_code ec;
     fs::remove(tmpPath, ec);
 
-    if (rc != 0) {
-        errorMsg = "Backend compilation failed (code " + std::to_string(rc) + "):\n" + result;
+    if (!res.launched) {
+        errorMsg = "Failed to invoke clang backend";
+        return false;
+    }
+    if (res.exitCode != 0) {
+        errorMsg = "Backend compilation failed (code " + std::to_string(res.exitCode) + "):\n" + res.output;
         return false;
     }
 
@@ -88,7 +73,7 @@ bool writeTempAndRun(const std::string& content,
 } // namespace
 
 bool AssemblerDriver::assemble(const std::string& asmSource, const std::string& objectPath, std::string& errorMsg) {
-    return writeTempAndRun(asmSource, ".s", "assembler", objectPath, "", false, errorMsg);
+    return writeTempAndRun(asmSource, ".s", "assembler", objectPath, {}, false, errorMsg);
 }
 
 bool AssemblerDriver::assembleLLVMIR(const std::string& llvmIR,
@@ -97,14 +82,20 @@ bool AssemblerDriver::assembleLLVMIR(const std::string& llvmIR,
                                      bool isDebug,
                                      bool isVerbose,
                                      std::string& errorMsg) {
-    std::ostringstream flags;
-    flags << (isDebug ? "-O0 -g" : "-O2");
+    std::vector<std::string> flags;
+    if (isDebug) {
+        flags.push_back("-O0");
+        flags.push_back("-g");
+    } else {
+        flags.push_back("-O2");
+    }
     if (!targetTriple.empty()) {
-        flags << " -target " << targetTriple;
+        flags.push_back("-target");
+        flags.push_back(targetTriple);
     }
     // Suppress override-module warning if host SDK version differs slightly from generic triple
-    flags << " -Wno-override-module";
-    return writeTempAndRun(llvmIR, ".ll", "ir", objectPath, flags.str(), isVerbose, errorMsg);
+    flags.push_back("-Wno-override-module");
+    return writeTempAndRun(llvmIR, ".ll", "ir", objectPath, flags, isVerbose, errorMsg);
 }
 
 } // namespace ipar

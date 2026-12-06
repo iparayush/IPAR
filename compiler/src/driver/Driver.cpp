@@ -1,4 +1,5 @@
 #include "ipar/driver/Driver.h"
+#include "ipar/driver/Process.h"
 #include "ipar/diagnostics/Diagnostic.h"
 #include "ipar/lexer/Lexer.h"
 #include "ipar/parser/Parser.h"
@@ -38,30 +39,14 @@ namespace ipar {
 
 namespace {
 
-bool checkToolVersion(const std::string& cmd, std::string& firstLine) {
-#if defined(_WIN32)
-    std::string fullCmd = cmd + " 2>nul";
-    FILE* pipe = _popen(fullCmd.c_str(), "r");
-#else
-    std::string fullCmd = cmd + " 2>/dev/null";
-    FILE* pipe = popen(fullCmd.c_str(), "r");
-#endif
-    if (!pipe) return false;
-
-    std::array<char, 256> buf;
-    std::string output;
-    while (fgets(buf.data(), static_cast<int>(buf.size()), pipe) != nullptr) {
-        output += buf.data();
+bool checkToolVersion(const std::vector<std::string>& args, std::string& firstLine) {
+    ProcessResult res = runProcessCapture(args);
+    if (!res.launched || res.exitCode != 0 || res.output.empty()) {
+        return false;
     }
-#if defined(_WIN32)
-    int rc = _pclose(pipe);
-#else
-    int rc = pclose(pipe);
-#endif
-    if (rc != 0 || output.empty()) return false;
 
-    auto nl = output.find('\n');
-    firstLine = (nl == std::string::npos) ? output : output.substr(0, nl);
+    auto nl = res.output.find('\n');
+    firstLine = (nl == std::string::npos) ? res.output : res.output.substr(0, nl);
     while (!firstLine.empty() && (firstLine.back() == '\r' || firstLine.back() == '\n')) {
         firstLine.pop_back();
     }
@@ -201,14 +186,14 @@ int Driver::runDoctor() {
     bool healthy = true;
     std::string ver;
 
-    if (checkToolVersion("clang --version", ver)) {
+    if (checkToolVersion({"clang", "--version"}, ver)) {
         std::cout << "  [OK]   clang:     " << ver << "\n";
     } else {
         std::cout << "  [FAIL] clang:     not found in PATH (required for LLVM IR lowering & linking)\n";
         healthy = false;
     }
 
-    if (checkToolVersion("clang++ --version", ver)) {
+    if (checkToolVersion({"clang++", "--version"}, ver)) {
         std::cout << "  [OK]   clang++:   " << ver << "\n";
     } else {
         std::cout << "  [WARN] clang++:   not found in PATH\n";
@@ -222,13 +207,13 @@ int Driver::runDoctor() {
         healthy = false;
     }
 
-    if (checkToolVersion("cmake --version", ver)) {
+    if (checkToolVersion({"cmake", "--version"}, ver)) {
         std::cout << "  [OK]   cmake:     " << ver << "\n";
     } else {
         std::cout << "  [INFO] cmake:     not installed (optional; Make build works)\n";
     }
 
-    if (checkToolVersion("llvm-config --version", ver)) {
+    if (checkToolVersion({"llvm-config", "--version"}, ver)) {
         std::cout << "  [OK]   llvm-cfg:  " << ver << " (system LLVM C++ API available)\n";
     } else {
         std::cout << "  [INFO] llvm-cfg:  not installed (using Clang LLVM IR lowering)\n";
@@ -549,18 +534,10 @@ int Driver::run(int argc, char* argv[]) {
 
     // 8. Run if requested
     if (opts.command == DriverCommand::Run) {
-        std::string runCmd = "\"" + exePath + "\"";
-        int exitCode = std::system(runCmd.c_str());
+        int exitCode = runProcessInherit({exePath});
         std::error_code ec;
         fs::remove(exePath, ec);
-#if defined(_WIN32)
         return exitCode;
-#else
-        if (WIFEXITED(exitCode)) {
-            return WEXITSTATUS(exitCode);
-        }
-        return 1;
-#endif
     }
 
     if (opts.isVerbose) {

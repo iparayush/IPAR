@@ -45,6 +45,7 @@ set(IPAR_COMPILER_CORE_SRCS
     compiler/src/codegen/arm64/ARM64CodeGen.cpp
     compiler/src/object/AssemblerDriver.cpp
     compiler/src/linker/Linker.cpp
+    compiler/src/driver/Process.cpp
     compiler/src/driver/Driver.cpp
 )
 
