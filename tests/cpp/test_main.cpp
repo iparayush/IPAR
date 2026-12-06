@@ -708,6 +708,12 @@ void testBackendOptFlagsAndARM64Guards() {
     assertContains(armRes.output, "integer-only", "ARM64 float error message");
 }
 
+void testReplExecution() {
+    auto res = runShell("printf 'fn double(x: int) -> int { return x * 2; }\\nlet a = 21;\\ndouble(a)\\n:quit\\n' | ./bin/iparc repl");
+    assertTrue(res.exitCode == 0, "iparc repl failed:\n" + res.output);
+    assertContains(res.output, "42\n", "REPL expression evaluation output");
+}
+
 } // namespace
 
 int main() {
@@ -735,7 +741,8 @@ int main() {
         {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays},
         {"E2E: panic() and assert() error handling", testPanicAndAssertRuntime},
         {"E2E: stdlib float math (sqrt, fabs, fmin, fmax)", testStdlibFloatMathLLVM},
-        {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards}
+        {"E2E: backend -O1/-O2 flags, host triple & ARM64 guard", testBackendOptFlagsAndARM64Guards},
+        {"E2E: interactive REPL evaluation", testReplExecution}
     };
 
     int passed = 0;

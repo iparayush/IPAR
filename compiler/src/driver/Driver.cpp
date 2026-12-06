@@ -252,6 +252,7 @@ void Driver::printHelp() {
               << "    emit-llvm <file>   Output LLVM intermediate representation (.ll)\n"
               << "    emit-asm <file>    Output target ARM64 assembly\n"
               << "    emit-obj <file>    Output native relocatable object file (.o)\n"
+              << "    repl               Start interactive IPAR read-eval-print loop\n"
               << "    doctor             Inspect toolchain, LLVM/Clang, and runtime health\n"
               << "    version            Print compiler version\n"
               << "    help               Print this help message\n\n"
@@ -382,6 +383,153 @@ int Driver::runDoctor() {
     return healthy ? 0 : 1;
 }
 
+int Driver::runRepl(const DriverOptions& opts) {
+    auto trim = [](const std::string& s) -> std::string {
+        size_t a = s.find_first_not_of(" \t\r\n");
+        if (a == std::string::npos) return "";
+        size_t b = s.find_last_not_of(" \t\r\n");
+        return s.substr(a, b - a + 1);
+    };
+    auto startsWith = [](const std::string& s, const std::string& pfx) -> bool {
+        return s.size() >= pfx.size() && s.compare(0, pfx.size(), pfx) == 0;
+    };
+
+    std::string selfExe = "iparc";
+#if defined(__APPLE__)
+    char exeBuf[1024];
+    uint32_t bufSize = sizeof(exeBuf);
+    if (_NSGetExecutablePath(exeBuf, &bufSize) == 0) {
+        selfExe = exeBuf;
+    }
+#elif !defined(_WIN32)
+    std::error_code ecSelf;
+    fs::path pSelf = fs::read_symlink("/proc/self/exe", ecSelf);
+    if (!ecSelf) selfExe = pSelf.string();
+#endif
+
+    const std::string backendFlag = (opts.backend == BackendKind::ARM64) ? "--backend=arm64" : "--backend=llvm";
+    fs::path tmpFile = fs::temp_directory_path() / ("ipar_repl_" + std::to_string(ipar_getpid()) + ".ipar");
+
+    auto runSnippet = [&](const std::string& cmd, const std::string& code) -> ProcessResult {
+        {
+            std::ofstream out(tmpFile, std::ios::binary);
+            out << code;
+        }
+        std::vector<std::string> args = {selfExe, cmd, backendFlag, "--color=never", tmpFile.string()};
+        return runProcessCapture(args);
+    };
+
+    std::vector<std::string> topDecls;
+    std::vector<std::string> stateStmts;
+
+    bool interactive = false;
+#if !defined(_WIN32)
+    interactive = (isatty(STDIN_FILENO) != 0);
+#endif
+
+    if (interactive) {
+        std::cout << "IPAR REPL (v0.1.0-alpha) — type :help for commands, :quit to exit.\n";
+    }
+
+    std::string line;
+    while (true) {
+        if (interactive) {
+            std::cout << "ipar> " << std::flush;
+        }
+        if (!std::getline(std::cin, line)) {
+            break;
+        }
+        std::string trimmed = trim(line);
+        if (trimmed.empty() || startsWith(trimmed, "//")) {
+            continue;
+        }
+        if (trimmed == ":quit" || trimmed == ":exit") {
+            break;
+        }
+        if (trimmed == ":help") {
+            std::cout << "REPL commands:\n"
+                      << "  :help    Show this help message\n"
+                      << "  :reset   Clear all definitions and variables\n"
+                      << "  :quit    Exit the REPL\n";
+            continue;
+        }
+        if (trimmed == ":clear" || trimmed == ":reset") {
+            topDecls.clear();
+            stateStmts.clear();
+            if (interactive) std::cout << "(session reset)\n";
+            continue;
+        }
+
+        auto buildProgram = [&](const std::string& extraTop, const std::string& extraMain) {
+            std::ostringstream ss;
+            for (const auto& d : topDecls) ss << d << "\n";
+            if (!extraTop.empty()) ss << extraTop << "\n";
+            ss << "fn main() {\n";
+            for (const auto& st : stateStmts) ss << "    " << st << "\n";
+            if (!extraMain.empty()) ss << "    " << extraMain << "\n";
+            ss << "}\n";
+            return ss.str();
+        };
+
+        if (startsWith(trimmed, "fn ") || startsWith(trimmed, "struct ") || startsWith(trimmed, "import ")) {
+            ProcessResult chk = runSnippet("check", buildProgram(trimmed, ""));
+            if (chk.exitCode == 0) {
+                topDecls.push_back(trimmed);
+            } else {
+                std::cerr << chk.output;
+            }
+            continue;
+        }
+
+        if (startsWith(trimmed, "let ") || startsWith(trimmed, "const ")) {
+            std::string stmt = (trimmed.back() == ';') ? trimmed : (trimmed + ";");
+            ProcessResult chk = runSnippet("check", buildProgram("", stmt));
+            if (chk.exitCode == 0) {
+                stateStmts.push_back(stmt);
+            } else {
+                std::cerr << chk.output;
+            }
+            continue;
+        }
+
+        bool looksLikeStmt = (trimmed.back() == ';') ||
+                             startsWith(trimmed, "if ") || startsWith(trimmed, "while ") ||
+                             startsWith(trimmed, "for ") || startsWith(trimmed, "print(") ||
+                             startsWith(trimmed, "println(") || startsWith(trimmed, "Show(") ||
+                             startsWith(trimmed, "assert(") || startsWith(trimmed, "panic(");
+
+        if (!looksLikeStmt) {
+            // Try printing as an expression first
+            std::string printStmt = "println(" + trimmed + ");";
+            ProcessResult chk = runSnippet("check", buildProgram("", printStmt));
+            if (chk.exitCode == 0) {
+                ProcessResult runRes = runSnippet("run", buildProgram("", printStmt));
+                std::cout << runRes.output << std::flush;
+                if (runRes.exitCode != 0 && interactive) {
+                    std::cerr << "(exited with code " << runRes.exitCode << ")\n";
+                }
+                continue;
+            }
+        }
+
+        std::string stmt = (trimmed.back() == ';' || trimmed.back() == '}') ? trimmed : (trimmed + ";");
+        ProcessResult runRes = runSnippet("run", buildProgram("", stmt));
+        if (runRes.exitCode == 0) {
+            std::cout << runRes.output << std::flush;
+            // Persist non-printing assignments/mutations in session state
+            if (!startsWith(stmt, "print(") && !startsWith(stmt, "println(") && !startsWith(stmt, "Show(")) {
+                stateStmts.push_back(stmt);
+            }
+        } else {
+            std::cerr << runRes.output;
+        }
+    }
+
+    std::error_code ec;
+    fs::remove(tmpFile, ec);
+    return 0;
+}
+
 DriverOptions Driver::parseArgs(int argc, char* argv[]) {
     DriverOptions opts;
     opts.target = detectHostTarget();
@@ -412,6 +560,8 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
         opts.command = DriverCommand::Run;
     } else if (firstArg == "check") {
         opts.command = DriverCommand::Check;
+    } else if (firstArg == "repl") {
+        opts.command = DriverCommand::Repl;
     } else if (firstArg == "emit-ir" || firstArg == "--emit-ir") {
         opts.command = DriverCommand::EmitIR;
     } else if (firstArg == "emit-llvm" || firstArg == "--emit-llvm") {
@@ -559,6 +709,10 @@ int Driver::run(int argc, char* argv[]) {
 
     if (opts.command == DriverCommand::Doctor) {
         return runDoctor();
+    }
+
+    if (opts.command == DriverCommand::Repl) {
+        return runRepl(opts);
     }
 
     if (opts.inputFile.empty()) {

@@ -15,6 +15,7 @@ enum class DriverCommand {
     EmitAsm,
     EmitObj,
     Doctor,
+    Repl,
     Version,
     Help
 };
@@ -51,6 +52,7 @@ private:
     static void printHelp();
     static void printVersion();
     static int runDoctor();
+    static int runRepl(const DriverOptions& opts);
     static std::string findRuntimeLib();
 };
 
