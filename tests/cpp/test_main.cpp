@@ -269,6 +269,16 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2005"), "Expected E2005 for logical op on non-bool");
     }
+    // Non-TTY stringstream output in Auto mode must omit ANSI escape sequences
+    {
+        std::string src = "fn main() {\n    let a: int = \"hello\";\n}\n";
+        DiagnosticEngine diag(src, "color_auto.ipar");
+        parseAndCheck(src, diag, true);
+        std::ostringstream oss;
+        diag.printAll(oss);
+        assertTrue(oss.str().find("\033[") == std::string::npos, "Non-TTY Auto mode must disable ANSI colors");
+        assertContains(oss.str(), "^^^^^^^", "Expected 7-caret span on \"hello\"");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -320,6 +330,12 @@ void testCLIMetaCommands() {
     auto badBackend = runShell("./bin/iparc build --backend=wasm examples/hello.ipar");
     assertTrue(badBackend.exitCode != 0, "Expected non-zero exit for unknown backend");
     assertContains(badBackend.output, "Unknown backend", "unknown backend diagnostic");
+
+    auto noColor = runShell("./bin/iparc check --color=never tests/semantic/err_type_mismatch.ipar");
+    assertTrue(noColor.exitCode != 0, "Expected non-zero exit for type mismatch");
+    assertContains(noColor.output, "^^^^^^^", "accurate 7-caret highlight for \"hello\"");
+    assertTrue(noColor.output.find("\033[") == std::string::npos,
+               "Expected no ANSI escape codes when --color=never is passed");
 }
 
 void testBuildAndRunShowHello() {

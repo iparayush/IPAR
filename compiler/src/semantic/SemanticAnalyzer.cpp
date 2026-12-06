@@ -2,6 +2,27 @@
 
 namespace ipar {
 
+namespace {
+
+size_t exprHighlightLength(const Expr* expr) {
+    if (!expr) return 1;
+    if (const auto* id = dynamic_cast<const IdentifierExpr*>(expr)) return std::max<size_t>(1, id->name.size());
+    if (const auto* il = dynamic_cast<const IntLiteralExpr*>(expr)) return std::to_string(il->value).size();
+    if (const auto* fl = dynamic_cast<const FloatLiteralExpr*>(expr)) {
+        std::string s = std::to_string(fl->value);
+        while (s.size() > 3 && s.back() == '0') s.pop_back();
+        return s.size();
+    }
+    if (const auto* bl = dynamic_cast<const BoolLiteralExpr*>(expr)) return bl->value ? 4 : 5;
+    if (const auto* sl = dynamic_cast<const StringLiteralExpr*>(expr)) return sl->value.size() + 2;
+    if (dynamic_cast<const CharLiteralExpr*>(expr)) return 3;
+    if (const auto* ce = dynamic_cast<const CallExpr*>(expr)) return std::max<size_t>(1, ce->callee.size());
+    if (const auto* bin = dynamic_cast<const BinaryExpr*>(expr)) return std::max<size_t>(1, binaryOpToString(bin->op).size());
+    return 1;
+}
+
+} // namespace
+
 SemanticAnalyzer::SemanticAnalyzer(DiagnosticEngine& diag)
     : m_diag(diag) {
     pushScope(); // Global scope
@@ -179,7 +200,7 @@ void SemanticAnalyzer::visit(BinaryExpr& node) {
                 node.inferredType = Type::makeFloat();
             } else {
                 m_diag.error("E2002", "Operator '" + std::string(binaryOpToString(node.op)) + "' cannot be applied to " + lt->name + " and " + rt->name,
-                             node.location, 1);
+                             node.location, binaryOpToString(node.op).size());
                 node.inferredType = Type::makeInt();
             }
             break;
@@ -201,7 +222,7 @@ void SemanticAnalyzer::visit(BinaryExpr& node) {
                 node.inferredType = Type::makeBool();
             } else {
                 m_diag.error("E2004", "Comparison operator '" + std::string(binaryOpToString(node.op)) + "' requires numeric operands, got " + lt->name + " and " + rt->name,
-                             node.location, 1);
+                             node.location, binaryOpToString(node.op).size());
                 node.inferredType = Type::makeBool();
             }
             break;
@@ -292,10 +313,10 @@ void SemanticAnalyzer::visit(RangeExpr& node) {
     node.end->accept(*this);
 
     if (node.start->inferredType && !node.start->inferredType->isInt()) {
-        m_diag.error("E2012", "Range start must be an integer", node.start->location, 1);
+        m_diag.error("E2012", "Range start must be an integer", node.start->location, exprHighlightLength(node.start.get()));
     }
     if (node.end->inferredType && !node.end->inferredType->isInt()) {
-        m_diag.error("E2013", "Range end must be an integer", node.end->location, 1);
+        m_diag.error("E2013", "Range end must be an integer", node.end->location, exprHighlightLength(node.end.get()));
     }
 
     node.inferredType = Type::makeInt();
@@ -319,7 +340,7 @@ void SemanticAnalyzer::visit(VarDeclStmt& node) {
         if (varType) {
             if (initType && *varType != *initType) {
                 m_diag.error("E2014", "Type mismatch in variable declaration: declared " + varType->name + " but initialized with " + initType->name,
-                             node.location, node.name.length());
+                             node.initializer->location, exprHighlightLength(node.initializer.get()));
             }
         } else {
             // Inferred type
@@ -350,7 +371,7 @@ void SemanticAnalyzer::visit(IfStmt& node) {
     node.condition->accept(*this);
     if (node.condition->inferredType && !node.condition->inferredType->isBool()) {
         m_diag.error("E2017", "if condition must be a boolean expression, got " + node.condition->inferredType->name,
-                     node.condition->location, 1);
+                     node.condition->location, exprHighlightLength(node.condition.get()));
     }
 
     if (node.thenBlock) {
@@ -365,7 +386,7 @@ void SemanticAnalyzer::visit(WhileStmt& node) {
     node.condition->accept(*this);
     if (node.condition->inferredType && !node.condition->inferredType->isBool()) {
         m_diag.error("E2018", "while condition must be a boolean expression, got " + node.condition->inferredType->name,
-                     node.condition->location, 1);
+                     node.condition->location, exprHighlightLength(node.condition.get()));
     }
 
     if (node.body) {
@@ -404,10 +425,10 @@ void SemanticAnalyzer::visit(ReturnStmt& node) {
         auto got = node.value->inferredType;
         if (expected->isVoid()) {
             m_diag.error("E2020", "Void function '" + m_currentFunction->name + "' should not return a value",
-                         node.location, 6);
+                         node.value->location, exprHighlightLength(node.value.get()));
         } else if (got && *expected != *got) {
             m_diag.error("E2021", "Mismatched return type: expected " + expected->name + ", got " + got->name,
-                         node.location, 6);
+                         node.value->location, exprHighlightLength(node.value.get()));
         }
     } else {
         if (!expected->isVoid()) {

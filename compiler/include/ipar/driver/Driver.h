@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ipar/diagnostics/Diagnostic.h"
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@ struct DriverOptions {
     bool isDebug{false};
     bool isRelease{true};
     bool isVerbose{false};
+    ColorMode colorMode{ColorMode::Auto};
     bool hasCliError{false};
     std::string cliError;
     std::string runtimeLibPath;

@@ -1,42 +1,76 @@
 #include "ipar/diagnostics/Diagnostic.h"
+#include <cstdlib>
 #include <sstream>
-#include <iomanip>
+
+#if defined(_WIN32)
+#include <io.h>
+#include <stdio.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace ipar {
 
+bool DiagnosticEngine::shouldUseColor(std::ostream& os) const {
+    if (m_colorMode == ColorMode::Always) return true;
+    if (m_colorMode == ColorMode::Never) return false;
+
+    const char* noColor = std::getenv("NO_COLOR");
+    if (noColor && noColor[0] != '\0') {
+        return false;
+    }
+
+#if defined(_WIN32)
+    if (&os == &std::cerr) return _isatty(_fileno(stderr)) != 0;
+    if (&os == &std::cout) return _isatty(_fileno(stdout)) != 0;
+#else
+    if (&os == &std::cerr) return isatty(STDERR_FILENO) != 0;
+    if (&os == &std::cout) return isatty(STDOUT_FILENO) != 0;
+#endif
+    return false;
+}
+
 std::string DiagnosticEngine::getLine(size_t lineNum) const {
     if (m_sourceText.empty() || lineNum == 0) return "";
-    std::stringstream ss(m_sourceText);
-    std::string line;
-    size_t current = 1;
-    while (std::getline(ss, line)) {
-        if (current == lineNum) {
-            return line;
+    if (!m_linesCached) {
+        m_linesCache.clear();
+        std::istringstream ss(m_sourceText);
+        std::string line;
+        while (std::getline(ss, line)) {
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            m_linesCache.push_back(std::move(line));
         }
-        current++;
+        m_linesCached = true;
     }
-    return "";
+    if (lineNum > m_linesCache.size()) return "";
+    return m_linesCache[lineNum - 1];
 }
 
 void DiagnosticEngine::printAll(std::ostream& os) const {
+    bool useColor = shouldUseColor(os);
+
     for (const auto& diag : m_diagnostics) {
         std::string levelStr;
         std::string colorCode;
-        std::string resetCode = "\033[0m";
+        const std::string resetCode = useColor ? "\033[0m" : "";
+        const std::string boldCode = useColor ? "\033[1m" : "";
+        const std::string blueBold = useColor ? "\033[1;34m" : "";
 
         switch (diag.level) {
             case DiagnosticLevel::Fatal:
             case DiagnosticLevel::Error:
                 levelStr = "error";
-                colorCode = "\033[1;31m"; // Bold Red
+                colorCode = useColor ? "\033[1;31m" : "";
                 break;
             case DiagnosticLevel::Warning:
                 levelStr = "warning";
-                colorCode = "\033[1;33m"; // Bold Yellow
+                colorCode = useColor ? "\033[1;33m" : "";
                 break;
             case DiagnosticLevel::Note:
                 levelStr = "note";
-                colorCode = "\033[1;36m"; // Bold Cyan
+                colorCode = useColor ? "\033[1;36m" : "";
                 break;
         }
 
@@ -44,20 +78,22 @@ void DiagnosticEngine::printAll(std::ostream& os) const {
         if (!diag.code.empty()) {
             os << "[" << diag.code << "]";
         }
-        os << ": " << resetCode << "\033[1m" << diag.message << resetCode << "\n";
+        os << ": " << resetCode << boldCode << diag.message << resetCode << "\n";
 
         std::string file = diag.location.file.empty() ? m_filename : diag.location.file;
         if (file.empty()) file = "<input>";
 
-        os << "  \033[1;34m-->\033[0m " << file << ":" << diag.location.line << ":" << diag.location.col << "\n";
+        os << "  " << blueBold << "-->" << resetCode << " " << file << ":"
+           << diag.location.line << ":" << diag.location.col << "\n";
 
         std::string sourceLine = getLine(diag.location.line);
         if (!sourceLine.empty()) {
             std::string lineNumStr = std::to_string(diag.location.line);
+            std::string pad(lineNumStr.size(), ' ');
 
-            os << "   \033[1;34m|\033[0m\n";
-            os << " " << lineNumStr << " \033[1;34m|\033[0m " << sourceLine << "\n";
-            os << "   \033[1;34m|\033[0m ";
+            os << " " << pad << " " << blueBold << "|" << resetCode << "\n";
+            os << " " << lineNumStr << " " << blueBold << "|" << resetCode << " " << sourceLine << "\n";
+            os << " " << pad << " " << blueBold << "|" << resetCode << " ";
 
             // Column pointer
             size_t col = diag.location.col > 0 ? diag.location.col - 1 : 0;
@@ -75,7 +111,8 @@ void DiagnosticEngine::printAll(std::ostream& os) const {
         }
 
         if (!diag.helpMessage.empty()) {
-            os << "   \033[1;34m=\033[0m \033[1mhelp:\033[0m " << diag.helpMessage << "\n";
+            os << "   " << blueBold << "=" << resetCode << " " << boldCode << "help:" << resetCode
+               << " " << diag.helpMessage << "\n";
         }
         os << "\n";
     }

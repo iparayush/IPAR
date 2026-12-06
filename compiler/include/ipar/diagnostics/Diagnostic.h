@@ -14,6 +14,12 @@ enum class DiagnosticLevel {
     Fatal
 };
 
+enum class ColorMode {
+    Auto,
+    Always,
+    Never
+};
+
 struct Diagnostic {
     DiagnosticLevel level;
     std::string code; // e.g. E0001
@@ -31,7 +37,12 @@ public:
     void setSource(std::string sourceText, std::string filename) {
         m_sourceText = std::move(sourceText);
         m_filename = std::move(filename);
+        m_linesCache.clear();
+        m_linesCached = false;
     }
+
+    void setColorMode(ColorMode mode) { m_colorMode = mode; }
+    ColorMode getColorMode() const { return m_colorMode; }
 
     void report(DiagnosticLevel level,
                 const std::string& code,
@@ -75,11 +86,15 @@ public:
 
 private:
     std::string getLine(size_t lineNum) const;
+    bool shouldUseColor(std::ostream& os) const;
 
     std::string m_sourceText;
     std::string m_filename;
     std::vector<Diagnostic> m_diagnostics;
     size_t m_errorCount{0};
+    ColorMode m_colorMode{ColorMode::Auto};
+    mutable std::vector<std::string> m_linesCache;
+    mutable bool m_linesCached{false};
 };
 
 } // namespace ipar

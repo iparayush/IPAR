@@ -106,6 +106,7 @@ void Driver::printHelp() {
               << "    --target <triple>          Target triple (default: " << detectHostTarget() << ")\n"
               << "    --debug                    Include debug information (-O0 -g)\n"
               << "    --release                  Build in release mode (-O2, default)\n"
+              << "    --color=<when>             Color diagnostics: auto, always, never\n"
               << "    --verbose                  Enable verbose compiler output\n"
               << "    -h, --help                 Show help information\n"
               << "    -v, --version              Show version information\n\n"
@@ -326,6 +327,31 @@ DriverOptions Driver::parseArgs(int argc, char* argv[]) {
             opts.isDebug = false;
         } else if (arg == "--verbose") {
             opts.isVerbose = true;
+        } else if (arg == "--color") {
+            if (i + 1 >= argc) {
+                opts.hasCliError = true;
+                opts.cliError = "Missing mode after '--color' (expected 'auto', 'always', or 'never')";
+                return opts;
+            }
+            std::string c = argv[++i];
+            if (c == "never") opts.colorMode = ColorMode::Never;
+            else if (c == "always") opts.colorMode = ColorMode::Always;
+            else if (c == "auto") opts.colorMode = ColorMode::Auto;
+            else {
+                opts.hasCliError = true;
+                opts.cliError = "Unknown color mode '" + c + "' (expected 'auto', 'always', or 'never')";
+                return opts;
+            }
+        } else if (arg.rfind("--color=", 0) == 0) {
+            std::string c = arg.substr(8);
+            if (c == "never") opts.colorMode = ColorMode::Never;
+            else if (c == "always") opts.colorMode = ColorMode::Always;
+            else if (c == "auto") opts.colorMode = ColorMode::Auto;
+            else {
+                opts.hasCliError = true;
+                opts.cliError = "Unknown color mode '" + c + "' (expected 'auto', 'always', or 'never')";
+                return opts;
+            }
         } else if (arg == "-h" || arg == "--help") {
             opts.command = DriverCommand::Help;
             return opts;
@@ -385,6 +411,7 @@ int Driver::run(int argc, char* argv[]) {
     file.close();
 
     DiagnosticEngine diag(source, opts.inputFile);
+    diag.setColorMode(opts.colorMode);
 
     // 1. Lexing
     Lexer lexer(source, opts.inputFile, diag);
