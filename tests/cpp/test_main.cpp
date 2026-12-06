@@ -213,6 +213,14 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2022"), "Expected E2022 for missing return path");
     }
+    {
+        std::ifstream f("tests/semantic/err_exit_type.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_exit_type.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2009"), "Expected E2009 for invalid ipar_exit argument type");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -292,7 +300,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_loops.ipar", "15\n10 9 8 \n"},
         {"tests/integration/test_globals.ipar", "100\n5\n17\n107\n"},
         {"tests/integration/test_strings.ipar", "hello world\ntrue\ntrue\nfalse\n"},
-        {"tests/integration/test_return_paths.ipar", "10\n20\n"}
+        {"tests/integration/test_return_paths.ipar", "10\n20\n"},
+        {"tests/integration/test_exit.ipar", "before exit\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {

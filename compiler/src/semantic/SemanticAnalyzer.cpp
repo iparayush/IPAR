@@ -51,6 +51,9 @@ void SemanticAnalyzer::registerBuiltins() {
 
     // input
     m_functions["input"].push_back({"input", {}, s, true, {}});
+
+    // ipar_exit
+    m_functions["ipar_exit"].push_back({"ipar_exit", {i}, v, true, {}});
 }
 
 const FunctionSignature* SemanticAnalyzer::lookupFunction(const std::string& name,

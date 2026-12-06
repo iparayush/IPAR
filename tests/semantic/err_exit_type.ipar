@@ -1,0 +1,3 @@
+fn main() {
+    ipar_exit("zero");
+}

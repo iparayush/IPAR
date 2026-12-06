@@ -1,0 +1,5 @@
+fn main() {
+    println("before exit");
+    ipar_exit(0);
+    println("after exit");
+}
