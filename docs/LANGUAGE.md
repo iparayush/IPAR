@@ -9,13 +9,13 @@ This guide introduces IPAR `v0.1.0-alpha` syntax, types, control flow, data stru
 An IPAR file can contain `import` statements, `struct` declarations, top-level globals (`let` / `const`), and functions (`fn`). Standalone executables begin execution at `fn main()`:
 
 ```ipar
-import "math.ipar";
+import "stdlib/math.ipar";
 
 const APP_VERSION: string = "0.1.0-alpha";
 
 fn main() {
-    println("IPAR", APP_VERSION);
-    println("abs(-7) =", abs(-7));
+    println("IPAR " + APP_VERSION);
+    println("abs(-7) = " + to_string(abs(-7)));
 }
 ```
 
@@ -61,7 +61,7 @@ fn add(a: int, b: int) -> int {
 }
 
 fn greet(person: string) {
-    println("Hello,", person);
+    println("Hello, " + person);
 }
 ```
 
@@ -94,7 +94,8 @@ while i < 10 {
 
 // Half-open integer range for-loops (0 through 9)
 for j in 0..10 {
-    print(j, " ");
+    print(j);
+    print(" ");
 }
 println();
 ```
@@ -110,21 +111,21 @@ struct Point {
 }
 
 fn move_right(p: Point, dx: int) {
-    p.x += dx;
+    p.x = p.x + dx;
 }
 
 fn main() {
     let nums: [int] = [10, 20, 30];
     push(nums, 40);
     nums[0] = 5;
-    println("len:", len(nums), "last:", nums[3]);
+    println("len: " + to_string(len(nums)) + ", last: " + to_string(nums[3]));
 
     let p = Point { x: 2, y: 5 };
     move_right(p, 8);
-    println("Point:", p.x, p.y);
+    println("Point: " + to_string(p.x) + ", " + to_string(p.y));
 
     let msg = "Hello, " + "IPAR!";
-    println(substring(msg, 0, 5), len(msg), msg[7]);
+    println(substring(msg, 0, 5) + " " + to_string(len(msg)) + " " + to_string(msg[7]));
 }
 ```
 

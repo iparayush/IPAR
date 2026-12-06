@@ -9,8 +9,8 @@ IPAR ships with two layers of standard functionality:
 ## Runtime Builtins
 
 ### Output & Formatting
-- `print(val, ...)` — Prints one or more values (`string`, `int`, `float`, `bool`, `char`) without a newline.
-- `println(val, ...)` — Prints zero or more values followed by `\n`.
+- `print(val)` — Prints a value (`string`, `int`, `float`, `bool`, `char`) without a newline.
+- `println()` / `println(val)` — Prints an optional value followed by `\n`.
 - `Show(val)` — Convenience builtin equivalent to `println(val)`.
 
 ### Input & Process Control
@@ -39,7 +39,7 @@ IPAR ships with two layers of standard functionality:
 
 ## Standard Library Modules (`stdlib/`)
 
-Import from any `.ipar` file; `iparc` automatically checks `stdlib/` next to the binary or installed prefix (`~/.local/share/ipar/stdlib/`):
+Import using `import "stdlib/<module>.ipar";` (or `import "<module>.ipar";` when no local file of the same name shadows it); `iparc` checks `stdlib/` next to the binary or installed prefix (`~/.local/share/ipar/stdlib/`):
 
 ### `stdlib/math.ipar`
 - `abs(x: int) -> int`, `fabs(x: float) -> float`

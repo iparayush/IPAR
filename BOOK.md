@@ -1985,12 +1985,12 @@ IPAR supports both dynamically growable arrays (`[T]`) and fixed-size arrays (`[
 ```ipar
 fn main() {
     let fixed: [int; 5] = [10, 20, 30, 40, 50];
-    println("First element:", fixed[0], "Length:", len(fixed));
+    println("First element: " + to_string(fixed[0]) + " Length: " + to_string(len(fixed)));
 
     let items: [int] = [1, 2];
     push(items, 3);
     items[0] = 99;
-    println("Updated:", items[0], items[2]);
+    println("Updated: " + to_string(items[0]) + " " + to_string(items[2]));
 }
 ```
 
@@ -2002,7 +2002,7 @@ String operations in `v0.1.0-alpha` also support `len(s)`, indexing `s[i]` (retu
 fn main() {
     let scores: [int] = [95, 82, 78, 91];
     for i in 0..len(scores) {
-        println("Index", i, "Score:", scores[i]);
+        println("Index " + to_string(i) + " Score: " + to_string(scores[i]));
     }
 }
 ```
@@ -2077,14 +2077,14 @@ struct Student {
 }
 
 fn translate(p: Point, dx: int, dy: int) {
-    p.x += dx;
-    p.y += dy;
+    p.x = p.x + dx;
+    p.y = p.y + dy;
 }
 
 fn main() {
     let p = Point { x: 10, y: 20 };
     translate(p, 5, -3);
-    println("Point:", p.x, p.y); // Prints 15 17
+    println("Point: " + to_string(p.x) + " " + to_string(p.y)); // Prints 15 17
 }
 ```
 
@@ -2229,7 +2229,7 @@ fn divide(a: int, b: int) -> int {
 }
 
 fn main() {
-    println("10 / 2 =", divide(10, 2));
+    println("10 / 2 = " + to_string(divide(10, 2)));
 }
 ```
 
@@ -2345,11 +2345,11 @@ IPAR `v0.1.0-alpha` supports multi-file compilation via quoted path imports. The
 
 ```ipar
 // File: main.ipar
-import "math.ipar";
+import "stdlib/math.ipar";
 import "helpers/geometry.ipar";
 
 fn main() {
-    println("abs(-12) =", abs(-12));
+    println("abs(-12) = " + to_string(abs(-12)));
 }
 ```
 
