@@ -1,0 +1,16 @@
+import "stdlib/string.ipar";
+
+fn main() {
+    let greeting = "Hello, " + "IPAR!";
+    println("Text: " + greeting);
+    println("Length: " + to_string(len(greeting)));
+    println("First char: " + to_string(greeting[0]));
+    println("Slice: " + substring(greeting, 7, 4));
+    println("Starts with Hello? " + to_string(starts_with(greeting, "Hello")));
+    println("Contains IPAR? " + to_string(contains(greeting, "IPAR")));
+
+    let num = parse_int("42");
+    let label = "Answer=" + to_string(num * 2);
+    println(label);
+    println("Compare 'apple' < 'banana': " + to_string("apple" < "banana"));
+}

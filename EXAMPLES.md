@@ -1,6 +1,6 @@
 # Complete IPAR Example Programs
 
-All examples in this guide are verified and run directly on Apple Silicon macOS using `iparc`.
+All examples below are located in `examples/` and verified on macOS and Linux using `./bin/iparc run`.
 
 ---
 
@@ -196,3 +196,28 @@ $ iparc run greet.ipar
 Please enter your name: Ayush
 Hello, Ayush! Welcome to the IPAR programming language.
 ```
+
+---
+
+## Index of Runnable Examples (`examples/`)
+
+Run any example with `./bin/iparc run examples/<name>.ipar`:
+
+| File | Feature Demonstrated |
+| :--- | :--- |
+| `examples/hello.ipar` | Basic `"Hello, IPAR!"` output |
+| `examples/add.ipar` | Integer addition function and `println` |
+| `examples/condition.ipar` | `if` / `else` branching |
+| `examples/loop.ipar` | `while` and `for .. in` range iteration |
+| `examples/math.ipar` | Recursive `factorial` and `fibonacci` |
+| `examples/fizzbuzz.ipar` | Modulo arithmetic and `else if` chains (`1..20`) |
+| `examples/primes.ipar` | Prime finder using `while`, `continue`, and `+=` |
+| `examples/sorting.ipar` | Bubble sort mutating a dynamic `[int]` array |
+| `examples/struct_demo.ipar` | Nested `struct` (`Rect`/`Point`), literals, and field mutation |
+| `examples/array_demo.ipar` | Dynamic `[int]` with `push`/`len` and fixed `[int; 4]` arrays |
+| `examples/string_demo.ipar` | Concatenation, indexing, `substring`, `to_string`, `parse_int`, `stdlib/string.ipar` |
+| `examples/file_io.ipar` | `write_text`, `exists`, and `read_text` via `stdlib/io.ipar` |
+| `examples/imports_demo.ipar` | Relative helper import (`helpers/banner.ipar`) + `stdlib/math.ipar` |
+| `examples/break_continue.ipar` | Loop flow control with `break` and `continue` |
+| `examples/compound_ops.ipar` | `+=`, `-=`, `*=`, `/=`, `%=`, postfix `++`, and prefix `++` |
+| `examples/panic_assert.ipar` | `assert()`, `panic()`, and `stdlib/array.ipar` (`sum_ints`) |

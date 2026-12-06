@@ -1,0 +1,10 @@
+import "stdlib/math.ipar";
+import "helpers/banner.ipar";
+
+fn main() {
+    print_banner("Imports & Stdlib Demo");
+    println("abs(-42) = " + to_string(abs(-42)));
+    println("max(18, 99) = " + to_string(max(18, 99)));
+    println("pow(2, 10) = " + to_string(pow(2, 10)));
+    println("sqrt(81.0) = " + to_string(sqrt(81.0)));
+}

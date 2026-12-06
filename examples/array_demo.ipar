@@ -1,0 +1,17 @@
+fn main() {
+    // Dynamic array
+    let fib: [int] = [1, 1];
+    for i in 2..8 {
+        push(fib, fib[i - 1] + fib[i - 2]);
+    }
+    println("Dynamic fib count: " + to_string(len(fib)) + ", last: " + to_string(fib[len(fib) - 1]));
+
+    // Fixed-size array
+    let fixed: [int; 4] = [10, 20, 30, 40];
+    fixed[2] = 99;
+    let sum = 0;
+    for i in 0..len(fixed) {
+        sum += fixed[i];
+    }
+    println("Fixed array sum: " + to_string(sum));
+}

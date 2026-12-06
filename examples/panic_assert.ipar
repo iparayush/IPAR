@@ -1,0 +1,17 @@
+import "stdlib/array.ipar";
+
+fn safe_ratio(num: int, den: int) -> int {
+    assert(den != 0, "denominator must be non-zero");
+    if num < 0 {
+        panic("negative numerator not allowed", 2);
+    }
+    return num / den;
+}
+
+fn main() {
+    let values: [int] = [4, 8, 12, 16];
+    let total = sum_ints(values);
+    let q = safe_ratio(total, len(values));
+    assert(q == 10, "expected mean == 10");
+    println("Mean passed assertions: " + to_string(q));
+}

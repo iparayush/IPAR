@@ -1,0 +1,35 @@
+fn bubble_sort(nums: [int]) {
+    let n = len(nums);
+    for i in 0..n {
+        let swapped = false;
+        for j in 0..(n - i - 1) {
+            if nums[j] > nums[j + 1] {
+                let tmp = nums[j];
+                nums[j] = nums[j + 1];
+                nums[j + 1] = tmp;
+                swapped = true;
+            }
+        }
+        if !swapped {
+            break;
+        }
+    }
+}
+
+fn print_arr(label: string, nums: [int]) {
+    print(label + " [");
+    for i in 0..len(nums) {
+        if i > 0 {
+            print(", ");
+        }
+        print(nums[i]);
+    }
+    println("]");
+}
+
+fn main() {
+    let data: [int] = [42, 7, 19, 3, 25, 11, 1];
+    print_arr("Before:", data);
+    bubble_sort(data);
+    print_arr("After: ", data);
+}

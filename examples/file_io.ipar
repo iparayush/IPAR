@@ -1,0 +1,12 @@
+import "stdlib/io.ipar";
+
+fn main() {
+    let path = "/tmp/ipar_example_io.txt";
+    let ok = write_text(path, "IPAR v0.1.0-alpha File I/O\nLine 2\n");
+    assert(ok, "write_text should succeed");
+    assert(exists(path), "file should exist after write");
+
+    let content = read_text(path);
+    println("Read back file length: " + to_string(len(content)));
+    print(content);
+}

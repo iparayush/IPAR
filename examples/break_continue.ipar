@@ -1,0 +1,13 @@
+fn main() {
+    let sum = 0;
+    for i in 1..20 {
+        if i % 2 == 0 {
+            continue;
+        }
+        if i > 11 {
+            break;
+        }
+        sum += i;
+    }
+    println("Sum of odd integers 1..11: " + to_string(sum));
+}

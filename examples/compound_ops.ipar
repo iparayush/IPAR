@@ -1,0 +1,13 @@
+fn main() {
+    let x = 10;
+    x += 5;
+    x -= 3;
+    x *= 4;
+    x /= 6;
+    x %= 5;
+    println("After compound ops: " + to_string(x));
+
+    let y = x++;
+    let z = ++x;
+    println("x=" + to_string(x) + ", y(post)=" + to_string(y) + ", z(pre)=" + to_string(z));
+}

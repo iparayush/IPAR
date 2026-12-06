@@ -1,0 +1,30 @@
+struct Point {
+    x: int,
+    y: int,
+}
+
+struct Rect {
+    origin: Point,
+    width: int,
+    height: int,
+}
+
+fn area(r: Rect) -> int {
+    return r.width * r.height;
+}
+
+fn translate(p: Point, dx: int, dy: int) {
+    p.x = p.x + dx;
+    p.y = p.y + dy;
+}
+
+fn main() {
+    let r = Rect {
+        origin: Point { x: 2, y: 3 },
+        width: 10,
+        height: 4,
+    };
+    println("Area: " + to_string(area(r)));
+    translate(r.origin, 5, -1);
+    println("Moved origin: " + to_string(r.origin.x) + ", " + to_string(r.origin.y));
+}
