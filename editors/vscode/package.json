@@ -1,8 +1,8 @@
 {
     "name": "vscode-ipar",
     "displayName": "IPAR Language Support",
-    "description": "Syntax highlighting and language server integration for the English-only IPAR programming language",
-    "version": "1.0.0",
+    "description": "Syntax highlighting and editor support for the IPAR systems programming language",
+    "version": "0.1.0",
     "publisher": "ipar-lang",
     "engines": {
         "vscode": "^1.60.0"

@@ -1,80 +1,100 @@
 {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "IPAR",
+    "scopeName": "source.ipar",
     "patterns": [
-        {
-            "include": "#comments"
-        },
-        {
-            "include": "#keywords"
-        },
-        {
-            "include": "#operators"
-        },
-        {
-            "include": "#values"
-        },
-        {
-            "include": "#numbers"
-        }
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#chars" },
+        { "include": "#keywords" },
+        { "include": "#types" },
+        { "include": "#booleans" },
+        { "include": "#builtins" },
+        { "include": "#numbers" },
+        { "include": "#operators" },
+        { "include": "#functions" }
     ],
     "repository": {
         "comments": {
-            "name": "comment.block.ipar",
-            "begin": "\\b(Note|note)\\b",
-            "end": "\\.",
-            "beginCaptures": {
-                "0": { "name": "keyword.control.note.ipar" }
-            }
+            "patterns": [
+                {
+                    "name": "comment.line.double-slash.ipar",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.block.ipar",
+                    "begin": "/\\*",
+                    "end": "\\*/"
+                }
+            ]
+        },
+        "strings": {
+            "name": "string.quoted.double.ipar",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.ipar",
+                    "match": "\\\\."
+                }
+            ]
+        },
+        "chars": {
+            "name": "string.quoted.single.ipar",
+            "begin": "'",
+            "end": "'",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.ipar",
+                    "match": "\\\\."
+                }
+            ]
         },
         "keywords": {
             "patterns": [
                 {
                     "name": "keyword.control.ipar",
-                    "match": "\\b(?i:Set|Change|Increase|Decrease|Show|Ask|If|then|ElseIf|Else|End|While|For|Repeat|times|in|Function|with|Return|Call)\\b"
+                    "match": "\\b(if|else|while|for|in|return|break|continue)\\b"
                 },
                 {
-                    "name": "keyword.other.store.ipar",
-                    "match": "\\b(?i:and\\s+store\\s+the\\s+result\\s+in)\\b"
+                    "name": "keyword.declaration.ipar",
+                    "match": "\\b(fn|let|const|struct|import)\\b"
                 }
             ]
         },
-        "operators": {
-            "patterns": [
-                {
-                    "name": "keyword.operator.word.ipar",
-                    "match": "\\b(?i:plus|minus|multiplied\\s+by|divided\\s+by|modulo|is\\s+equal\\s+to|is\\s+not\\s+equal\\s+to|is\\s+greater\\s+than|is\\s+less\\s+than|is\\s+at\\s+least|is\\s+at\\s+most|and|or|not|negative|the\\s+length\\s+of|joined\\s+with)\\b"
-                }
-            ]
+        "types": {
+            "name": "storage.type.ipar",
+            "match": "\\b(int|float|bool|string|char|void)\\b"
         },
-        "values": {
-            "patterns": [
-                {
-                    "name": "constant.language.boolean.ipar",
-                    "match": "\\b(?i:true|false)\\b"
-                },
-                {
-                    "name": "keyword.other.text.ipar",
-                    "match": "\\b(?i:the\\s+text)\\b"
-                },
-                {
-                    "name": "keyword.other.list.ipar",
-                    "match": "\\b(?i:the\\s+list)\\b"
-                }
-            ]
+        "booleans": {
+            "name": "constant.language.boolean.ipar",
+            "match": "\\b(true|false)\\b"
+        },
+        "builtins": {
+            "name": "support.function.builtin.ipar",
+            "match": "\\b(print|println|Show|input|len|push|substring|to_string|parse_int|panic|assert|read_file|write_file|file_exists|ipar_exit)\\b"
         },
         "numbers": {
             "patterns": [
                 {
-                    "name": "constant.numeric.point.ipar",
-                    "match": "\\bpoint\\b"
+                    "name": "constant.numeric.float.ipar",
+                    "match": "\\b[0-9]+\\.[0-9]+\\b"
                 },
                 {
-                    "name": "constant.numeric.ipar",
+                    "name": "constant.numeric.integer.ipar",
                     "match": "\\b[0-9]+\\b"
                 }
             ]
+        },
+        "operators": {
+            "name": "keyword.operator.ipar",
+            "match": "(->|\\.\\.|\\+\\+|--|\\+=|-=|\\*=|/=|%=|==|!=|<=|>=|&&|\\|\\||[+\\-*/%=<>!])"
+        },
+        "functions": {
+            "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+            "captures": {
+                "1": { "name": "entity.name.function.ipar" }
+            }
         }
-    ],
-    "scopeName": "source.ipar"
+    }
 }
