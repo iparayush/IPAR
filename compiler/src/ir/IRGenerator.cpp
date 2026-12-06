@@ -51,6 +51,24 @@ void IRGenerator::emit(std::unique_ptr<IRInstruction> inst) {
     }
 }
 
+void IRGenerator::emitAlloca(const std::string& regName, IRType type) {
+    auto allocaInst = std::make_unique<IRInstruction>();
+    allocaInst->opcode = IROpcode::Alloca;
+    allocaInst->type = type;
+    allocaInst->dest = IROperand::makeReg(regName);
+
+    if (m_currentFunction && !m_currentFunction->blocks.empty()) {
+        auto& entryInsts = m_currentFunction->blocks[0]->instructions;
+        auto it = entryInsts.begin();
+        while (it != entryInsts.end() && (*it)->opcode == IROpcode::Alloca) {
+            ++it;
+        }
+        entryInsts.insert(it, std::move(allocaInst));
+    } else {
+        emit(std::move(allocaInst));
+    }
+}
+
 void IRGenerator::setBlock(IRBasicBlock* block) {
     m_currentBlock = block;
 }
@@ -321,11 +339,7 @@ void IRGenerator::visit(BlockStmt& node) {
 void IRGenerator::visit(VarDeclStmt& node) {
     std::string ptrReg = "%" + node.name + "_ptr_" + std::to_string(m_regCounter++);
     IRType varType = astTypeToIRType(node.declaredType ? node.declaredType.get() : (node.initializer && node.initializer->inferredType ? node.initializer->inferredType.get() : nullptr));
-    auto allocaInst = std::make_unique<IRInstruction>();
-    allocaInst->opcode = IROpcode::Alloca;
-    allocaInst->type = varType;
-    allocaInst->dest = IROperand::makeReg(ptrReg);
-    emit(std::move(allocaInst));
+    emitAlloca(ptrReg, varType);
 
     defineVar(node.name, IROperand::makeReg(ptrReg));
 
@@ -438,11 +452,7 @@ void IRGenerator::visit(ForStmt& node) {
 
     // Allocate variable for iterator
     std::string iterPtr = "%" + node.iteratorName + "_ptr_" + std::to_string(m_regCounter++);
-    auto allocaInst = std::make_unique<IRInstruction>();
-    allocaInst->opcode = IROpcode::Alloca;
-    allocaInst->type = IRType::I64;
-    allocaInst->dest = IROperand::makeReg(iterPtr);
-    emit(std::move(allocaInst));
+    emitAlloca(iterPtr, IRType::I64);
 
     defineVar(node.iteratorName, IROperand::makeReg(iterPtr));
 
@@ -455,11 +465,7 @@ void IRGenerator::visit(ForStmt& node) {
 
     // Allocate variable for endVal so it is preserved
     std::string endPtr = "%for_end_" + std::to_string(m_regCounter++);
-    auto allocaEnd = std::make_unique<IRInstruction>();
-    allocaEnd->opcode = IROpcode::Alloca;
-    allocaEnd->type = IRType::I64;
-    allocaEnd->dest = IROperand::makeReg(endPtr);
-    emit(std::move(allocaEnd));
+    emitAlloca(endPtr, IRType::I64);
 
     auto endStore = std::make_unique<IRInstruction>();
     endStore->opcode = IROpcode::Store;
@@ -587,11 +593,7 @@ void IRGenerator::visit(FunctionDecl& node) {
         std::string ptrReg = "%" + p.name + "_ptr";
         IRType paramType = astTypeToIRType(p.type.get());
 
-        auto allocaInst = std::make_unique<IRInstruction>();
-        allocaInst->opcode = IROpcode::Alloca;
-        allocaInst->type = paramType;
-        allocaInst->dest = IROperand::makeReg(ptrReg);
-        emit(std::move(allocaInst));
+        emitAlloca(ptrReg, paramType);
 
         defineVar(p.name, IROperand::makeReg(ptrReg));
 

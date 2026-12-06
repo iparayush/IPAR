@@ -41,6 +41,7 @@ private:
     std::string newReg();
     std::string newLabel(const std::string& prefix = "L");
     void emit(std::unique_ptr<IRInstruction> inst);
+    void emitAlloca(const std::string& regName, IRType type);
     void setBlock(IRBasicBlock* block);
 
     IRType astTypeToIRType(const Type* type) const;

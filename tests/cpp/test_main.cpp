@@ -301,7 +301,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_globals.ipar", "100\n5\n17\n107\n"},
         {"tests/integration/test_strings.ipar", "hello world\ntrue\ntrue\nfalse\n"},
         {"tests/integration/test_return_paths.ipar", "10\n20\n"},
-        {"tests/integration/test_exit.ipar", "before exit\n"}
+        {"tests/integration/test_exit.ipar", "before exit\n"},
+        {"tests/integration/test_loop_alloca.ipar", "499500\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
@@ -311,6 +312,32 @@ void testIntegrationProgramsBothBackends() {
             assertTrue(res.output == tc.expected,
                        "Output mismatch for " + tc.file + " (" + backend + "): expected '" +
                        tc.expected + "', got '" + res.output + "'");
+        }
+    }
+}
+
+void testAllocaHoistedToEntry() {
+    std::string src = R"(
+        fn main() {
+            let sum = 0;
+            for i in 0..10 {
+                let tmp = i * 2;
+                sum = sum + tmp;
+            }
+            Show(sum);
+        }
+    )";
+    DiagnosticEngine diag(src, "alloca_hoist.ipar");
+    auto prog = parseAndCheck(src, diag);
+    IRGenerator irGen(diag);
+    auto mod = irGen.generate(*prog);
+    assertTrue(mod != nullptr && !diag.hasErrors(), "IR generation failed");
+    assertTrue(!mod->functions.empty() && !mod->functions[0]->blocks.empty(), "Expected entry block");
+
+    const auto& blocks = mod->functions[0]->blocks;
+    for (size_t bi = 1; bi < blocks.size(); ++bi) {
+        for (const auto& inst : blocks[bi]->instructions) {
+            assertTrue(inst->opcode != IROpcode::Alloca, "Found non-hoisted alloca outside entry block");
         }
     }
 }
@@ -361,6 +388,7 @@ int main() {
         {"Parser: invalid syntax error", testInvalidSyntaxReportsError},
         {"Semantic: error codes (E0012/E2010/E2014/E2021)", testSemanticDiagnostics},
         {"LLVM IR: module & float/string emission", testLLVMIRGenerationUnit},
+        {"IR: alloca instructions hoisted to entry block", testAllocaHoistedToEntry},
         {"CLI: --version, --help, doctor", testCLIMetaCommands},
         {"E2E: build & run Show(\"Hello, World!\")", testBuildAndRunShowHello},
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
