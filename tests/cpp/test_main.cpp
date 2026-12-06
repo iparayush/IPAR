@@ -311,6 +311,30 @@ void testSemanticDiagnostics() {
         parseAndCheck(ss.str(), diag, true);
         assertTrue(hasDiagCode(diag, "E2002"), "Expected E2002 for increment on bool");
     }
+    {
+        std::ifstream f("tests/semantic/err_array_type_mismatch.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_array_type_mismatch.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2027"), "Expected E2027 for mixed array element types");
+    }
+    {
+        std::ifstream f("tests/semantic/err_array_index_type.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_array_index_type.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2029"), "Expected E2029 for non-int array index");
+    }
+    {
+        std::ifstream f("tests/semantic/err_array_push_fixed.ipar");
+        std::stringstream ss;
+        ss << f.rdbuf();
+        DiagnosticEngine diag(ss.str(), "err_array_push_fixed.ipar");
+        parseAndCheck(ss.str(), diag, true);
+        assertTrue(hasDiagCode(diag, "E2028"), "Expected E2028 for push on fixed-size array");
+    }
 }
 
 void testLLVMIRGenerationUnit() {
@@ -451,7 +475,8 @@ void testIntegrationProgramsBothBackends() {
         {"tests/integration/test_loop_alloca.ipar", "499500\n"},
         {"tests/integration/test_short_circuit.ipar", "false\ntrue\n0\ntrue\nfalse\n2\n"},
         {"tests/integration/test_break_continue.ipar", "16\n12\n6\n"},
-        {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"}
+        {"tests/integration/test_compound_ops.ipar", "15\n12\n48\n8\n3\n3\n4\n5\n5\n3\nhi!\n"},
+        {"tests/integration/test_arrays.ipar", "3\n20\n4\n105\n15\n3\n0\nhello ipar!\n"}
     };
 
     for (const auto& backend : std::vector<std::string>{"llvm", "arm64"}) {
@@ -522,6 +547,30 @@ fn main() {
     assertTrue(res.output == "720\n7\ntrue\n", "Expected '720\\n7\\ntrue\\n', got:\n" + res.output);
 }
 
+void testArrayBoundsCheckAndFloatArrays() {
+    // Bounds check must panic and exit non-zero
+    fs::path tmpSrc = fs::temp_directory_path() / ("ipar_oob_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpSrc);
+        out << "fn main() {\n    let a = [1, 2];\n    println(a[5]);\n}\n";
+    }
+    auto oobRes = runShell("./bin/iparc run \"" + tmpSrc.string() + "\"");
+    std::error_code ec;
+    fs::remove(tmpSrc, ec);
+    assertTrue(oobRes.exitCode != 0, "Expected out-of-bounds access to abort non-zero");
+    assertContains(oobRes.output, "out of bounds", "bounds check panic message");
+
+    // Float arrays on LLVM backend
+    fs::path tmpFloat = fs::temp_directory_path() / ("ipar_farr_" + std::to_string(ipar_test_pid()) + ".ipar");
+    {
+        std::ofstream out(tmpFloat);
+        out << "fn main() {\n    let fs = [1.5, 2.5];\n    push(fs, 3.5);\n    fs[0] = 0.5;\n    println(fs[0] + fs[1] + fs[2]);\n}\n";
+    }
+    auto fRes = runShell("./bin/iparc run --backend=llvm \"" + tmpFloat.string() + "\"");
+    fs::remove(tmpFloat, ec);
+    assertTrue(fRes.exitCode == 0 && fRes.output == "6.5\n", "Expected '6.5\\n', got: " + fRes.output);
+}
+
 } // namespace
 
 int main() {
@@ -545,7 +594,8 @@ int main() {
         {"E2E: execvp safety with spaces & metacharacters", testExecvpHandlesSpacesAndMetacharacters},
         {"E2E: heap-allocated input() across multiple calls", testHeapAllocatedInputPreservesMultipleLines},
         {"E2E: integration suite (llvm & arm64 backends)", testIntegrationProgramsBothBackends},
-        {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution}
+        {"E2E: LLVM float arithmetic & recursion", testLLVMFloatAndRecursionExecution},
+        {"E2E: array bounds check & float arrays", testArrayBoundsCheckAndFloatArrays}
     };
 
     int passed = 0;

@@ -1,0 +1,4 @@
+fn main() {
+    let fixed: [int; 2] = [1, 2];
+    push(fixed, 3);
+}

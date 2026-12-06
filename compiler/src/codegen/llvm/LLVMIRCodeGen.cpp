@@ -156,6 +156,17 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
        << "declare void @println_char(i64)\n"
        << "declare ptr @ipar_str_concat(ptr, ptr)\n"
        << "declare i64 @ipar_str_eq(ptr, ptr)\n"
+       << "declare ptr @ipar_array_new(i64)\n"
+       << "declare i64 @ipar_array_len(ptr)\n"
+       << "declare i64 @ipar_array_get(ptr, i64)\n"
+       << "declare void @ipar_array_set(ptr, i64, i64)\n"
+       << "declare void @ipar_array_push(ptr, i64)\n"
+       << "declare double @ipar_array_get_f64(ptr, i64)\n"
+       << "declare void @ipar_array_set_f64(ptr, i64, double)\n"
+       << "declare void @ipar_array_push_f64(ptr, double)\n"
+       << "declare ptr @ipar_array_get_ptr(ptr, i64)\n"
+       << "declare void @ipar_array_set_ptr(ptr, i64, ptr)\n"
+       << "declare void @ipar_array_push_ptr(ptr, ptr)\n"
        << "declare ptr @ipar_input()\n"
        << "declare void @ipar_exit(i32)\n\n";
 
@@ -172,9 +183,20 @@ void LLVMIRCodeGen::emit(std::ostream& os) const {
     sigs["println_bool"]    = {LLType::Void, {LLType::I64}};
     sigs["println_float"]   = {LLType::Void, {LLType::F64}};
     sigs["println_char"]    = {LLType::Void, {LLType::I64}};
-    sigs["ipar_str_concat"] = {LLType::Ptr,  {LLType::Ptr, LLType::Ptr}};
-    sigs["ipar_str_eq"]     = {LLType::I64,  {LLType::Ptr, LLType::Ptr}};
-    sigs["ipar_input"]      = {LLType::Ptr,  {}};
+    sigs["ipar_str_concat"]    = {LLType::Ptr,  {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_str_eq"]        = {LLType::I64,  {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_array_new"]     = {LLType::Ptr,  {LLType::I64}};
+    sigs["ipar_array_len"]     = {LLType::I64,  {LLType::Ptr}};
+    sigs["ipar_array_get"]     = {LLType::I64,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_array_set"]     = {LLType::Void, {LLType::Ptr, LLType::I64, LLType::I64}};
+    sigs["ipar_array_push"]    = {LLType::Void, {LLType::Ptr, LLType::I64}};
+    sigs["ipar_array_get_f64"] = {LLType::F64,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_array_set_f64"] = {LLType::Void, {LLType::Ptr, LLType::I64, LLType::F64}};
+    sigs["ipar_array_push_f64"]= {LLType::Void, {LLType::Ptr, LLType::F64}};
+    sigs["ipar_array_get_ptr"] = {LLType::Ptr,  {LLType::Ptr, LLType::I64}};
+    sigs["ipar_array_set_ptr"] = {LLType::Void, {LLType::Ptr, LLType::I64, LLType::Ptr}};
+    sigs["ipar_array_push_ptr"]= {LLType::Void, {LLType::Ptr, LLType::Ptr}};
+    sigs["ipar_input"]         = {LLType::Ptr,  {}};
     sigs["ipar_exit"]       = {LLType::Void, {LLType::I32}};
 
     for (const auto& fn : m_module.functions) {

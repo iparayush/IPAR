@@ -26,6 +26,9 @@ public:
     void visit(AssignExpr& node) override;
     void visit(UpdateExpr& node) override;
     void visit(RangeExpr& node) override;
+    void visit(ArrayLiteralExpr& node) override;
+    void visit(IndexExpr& node) override;
+    void visit(IndexAssignExpr& node) override;
 
     void visit(BlockStmt& node) override;
     void visit(VarDeclStmt& node) override;

@@ -266,6 +266,39 @@ void SemanticAnalyzer::visit(CallExpr& node) {
         argTypes.push_back(arg->inferredType ? arg->inferredType : Type::makeInt());
     }
 
+    // Polymorphic array builtins: len(a) and push(a, val)
+    if (node.callee == "len") {
+        if (node.args.size() != 1 || !argTypes[0]->isArray()) {
+            m_diag.error("E2009", "Builtin 'len' expects 1 array argument", node.location, 3);
+        }
+        node.inferredType = Type::makeInt();
+        return;
+    }
+    if (node.callee == "push") {
+        if (node.args.size() != 2 || !argTypes[0]->isArray()) {
+            m_diag.error("E2009", "Builtin 'push' expects (array, element)", node.location, 4);
+            node.inferredType = Type::makeVoid();
+            return;
+        }
+        if (argTypes[0]->arraySize >= 0) {
+            m_diag.error("E2028", "Cannot call 'push' on fixed-size array type " + argTypes[0]->name,
+                         node.args[0]->location, exprHighlightLength(node.args[0].get()));
+        }
+        if (auto* id = dynamic_cast<IdentifierExpr*>(node.args[0].get())) {
+            const VariableSymbol* sym = m_currentScope->lookupVariable(id->name);
+            if (sym && sym->isConst) {
+                m_diag.error("E2010", "Cannot mutate constant array '" + id->name + "'",
+                             node.args[0]->location, id->name.length());
+            }
+        }
+        if (argTypes[0]->elementType && *argTypes[0]->elementType != *argTypes[1]) {
+            m_diag.error("E2014", "Cannot push " + argTypes[1]->name + " into array of " + argTypes[0]->elementType->name,
+                         node.args[1]->location, exprHighlightLength(node.args[1].get()));
+        }
+        node.inferredType = Type::makeVoid();
+        return;
+    }
+
     const FunctionSignature* sig = lookupFunction(node.callee, argTypes);
     if (!sig) {
         auto fnList = lookupFunctionsByName(node.callee);
@@ -346,6 +379,87 @@ void SemanticAnalyzer::visit(RangeExpr& node) {
     node.inferredType = Type::makeInt();
 }
 
+void SemanticAnalyzer::visit(ArrayLiteralExpr& node) {
+    if (node.elements.empty()) {
+        // Leave inferredType null so VarDeclStmt can supply declared [T] or report error
+        node.inferredType = nullptr;
+        return;
+    }
+
+    std::shared_ptr<Type> firstType = nullptr;
+    for (size_t i = 0; i < node.elements.size(); ++i) {
+        node.elements[i]->accept(*this);
+        auto et = node.elements[i]->inferredType;
+        if (i == 0) {
+            firstType = et;
+        } else if (firstType && et && *firstType != *et) {
+            m_diag.error("E2027", "Array literal element type mismatch: expected " + firstType->name + ", got " + et->name,
+                         node.elements[i]->location, exprHighlightLength(node.elements[i].get()));
+        }
+    }
+    node.inferredType = Type::makeArray(firstType ? firstType : Type::makeInt(),
+                                        static_cast<int64_t>(node.elements.size()));
+}
+
+void SemanticAnalyzer::visit(IndexExpr& node) {
+    node.array->accept(*this);
+    node.index->accept(*this);
+
+    auto arrT = node.array->inferredType;
+    auto idxT = node.index->inferredType;
+
+    if (!arrT || !arrT->isArray()) {
+        m_diag.error("E2028", "Cannot index non-array type " + (arrT ? arrT->name : "unknown"),
+                     node.array->location, exprHighlightLength(node.array.get()));
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    if (!idxT || !idxT->isInt()) {
+        m_diag.error("E2029", "Array index must be an 'int', got " + (idxT ? idxT->name : "unknown"),
+                     node.index->location, exprHighlightLength(node.index.get()));
+    }
+
+    node.inferredType = arrT->elementType ? arrT->elementType : Type::makeInt();
+}
+
+void SemanticAnalyzer::visit(IndexAssignExpr& node) {
+    node.array->accept(*this);
+    node.index->accept(*this);
+    node.value->accept(*this);
+
+    auto arrT = node.array->inferredType;
+    auto idxT = node.index->inferredType;
+    auto valT = node.value->inferredType;
+
+    if (auto* id = dynamic_cast<IdentifierExpr*>(node.array.get())) {
+        const VariableSymbol* sym = m_currentScope->lookupVariable(id->name);
+        if (sym && sym->isConst) {
+            m_diag.error("E2010", "Cannot mutate constant array '" + id->name + "'",
+                         node.array->location, id->name.length());
+        }
+    }
+
+    if (!arrT || !arrT->isArray()) {
+        m_diag.error("E2028", "Cannot index-assign non-array type " + (arrT ? arrT->name : "unknown"),
+                     node.array->location, exprHighlightLength(node.array.get()));
+        node.inferredType = Type::makeInt();
+        return;
+    }
+
+    if (!idxT || !idxT->isInt()) {
+        m_diag.error("E2029", "Array index must be an 'int', got " + (idxT ? idxT->name : "unknown"),
+                     node.index->location, exprHighlightLength(node.index.get()));
+    }
+
+    if (arrT->elementType && valT && *arrT->elementType != *valT) {
+        m_diag.error("E2011", "Cannot assign value of type " + valT->name + " to element of type " + arrT->elementType->name,
+                     node.value->location, exprHighlightLength(node.value.get()));
+    }
+
+    node.inferredType = arrT->elementType ? arrT->elementType : Type::makeInt();
+}
+
 void SemanticAnalyzer::visit(BlockStmt& node) {
     pushScope();
     for (auto& s : node.statements) {
@@ -361,6 +475,23 @@ void SemanticAnalyzer::visit(VarDeclStmt& node) {
         node.initializer->accept(*this);
         auto initType = node.initializer->inferredType;
 
+        if (!initType) {
+            if (auto* arrLit = dynamic_cast<ArrayLiteralExpr*>(node.initializer.get())) {
+                if (varType && varType->isArray() && varType->arraySize < 0) {
+                    initType = varType;
+                    arrLit->inferredType = varType;
+                } else if (varType && varType->isArray() && varType->arraySize > 0) {
+                    m_diag.error("E2014", "Fixed-size array " + varType->name + " cannot be initialized with empty '[]'",
+                                 node.initializer->location, 2);
+                    initType = varType;
+                } else {
+                    m_diag.error("E2026", "Cannot infer type of empty array literal '[]'",
+                                 node.initializer->location, 2, "add an explicit type like ': [int]'");
+                    initType = Type::makeArray(Type::makeInt());
+                }
+            }
+        }
+
         if (varType) {
             if (initType && *varType != *initType) {
                 m_diag.error("E2014", "Type mismatch in variable declaration: declared " + varType->name + " but initialized with " + initType->name,
@@ -369,6 +500,10 @@ void SemanticAnalyzer::visit(VarDeclStmt& node) {
         } else {
             // Inferred type
             varType = initType ? initType : Type::makeInt();
+            // Default variable binding to dynamic array unless declared fixed
+            if (varType->isArray() && varType->arraySize >= 0) {
+                varType = Type::makeArray(varType->elementType, -1);
+            }
         }
     } else {
         if (!varType) {

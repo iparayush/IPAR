@@ -1,0 +1,32 @@
+fn sum_array(arr: [int]) -> int {
+    let total = 0;
+    for i in 0..len(arr) {
+        total += arr[i];
+    }
+    return total;
+}
+
+fn main() {
+    let nums = [10, 20, 30];
+    println(len(nums));
+    println(nums[1]);
+    nums[1] = 25;
+    push(nums, 40);
+    println(len(nums));
+    println(sum_array(nums));
+
+    let dyn: [int] = [];
+    push(dyn, 7);
+    push(dyn, 8);
+    println(sum_array(dyn));
+
+    let fixed: [int; 3] = [1, 2, 3];
+    println(fixed[2]);
+
+    let zeroed: [int; 2];
+    println(zeroed[0]);
+
+    let words: [string] = ["hello", "ipar"];
+    push(words, "!");
+    println(words[0] + " " + words[1] + words[2]);
+}

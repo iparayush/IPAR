@@ -16,14 +16,18 @@ enum class TypeKind {
     Bool,
     String,
     Char,
+    Array,
     Custom
 };
 
 struct Type {
     TypeKind kind;
     std::string name;
+    std::shared_ptr<Type> elementType;
+    int64_t arraySize{-1};
 
-    Type(TypeKind k, std::string n = "") : kind(k), name(std::move(n)) {
+    Type(TypeKind k, std::string n = "", std::shared_ptr<Type> elem = nullptr, int64_t arrSize = -1)
+        : kind(k), name(std::move(n)), elementType(std::move(elem)), arraySize(arrSize) {
         if (name.empty()) {
             switch (kind) {
                 case TypeKind::Void: name = "void"; break;
@@ -32,6 +36,10 @@ struct Type {
                 case TypeKind::Bool: name = "bool"; break;
                 case TypeKind::String: name = "string"; break;
                 case TypeKind::Char: name = "char"; break;
+                case TypeKind::Array:
+                    name = "[" + (elementType ? elementType->name : "unknown") +
+                           (arraySize >= 0 ? "; " + std::to_string(arraySize) : "") + "]";
+                    break;
                 case TypeKind::Custom: name = "custom"; break;
             }
         }
@@ -43,9 +51,17 @@ struct Type {
     bool isBool() const { return kind == TypeKind::Bool; }
     bool isString() const { return kind == TypeKind::String; }
     bool isChar() const { return kind == TypeKind::Char; }
+    bool isArray() const { return kind == TypeKind::Array; }
 
     bool operator==(const Type& other) const {
-        return kind == other.kind && name == other.name;
+        if (kind != other.kind) return false;
+        if (kind == TypeKind::Array) {
+            if (!elementType || !other.elementType) return elementType == other.elementType;
+            if (*elementType != *other.elementType) return false;
+            if (arraySize >= 0 && other.arraySize >= 0 && arraySize != other.arraySize) return false;
+            return true;
+        }
+        return name == other.name;
     }
     bool operator!=(const Type& other) const {
         return !(*this == other);
@@ -57,6 +73,9 @@ struct Type {
     static std::shared_ptr<Type> makeString() { return std::make_shared<Type>(TypeKind::String); }
     static std::shared_ptr<Type> makeChar() { return std::make_shared<Type>(TypeKind::Char); }
     static std::shared_ptr<Type> makeVoid() { return std::make_shared<Type>(TypeKind::Void); }
+    static std::shared_ptr<Type> makeArray(std::shared_ptr<Type> elem, int64_t size = -1) {
+        return std::make_shared<Type>(TypeKind::Array, "", std::move(elem), size);
+    }
 };
 
 enum class BinaryOp {
@@ -176,6 +195,30 @@ struct RangeExpr : public Expr {
     void accept(ASTVisitor& visitor) override;
 };
 
+struct ArrayLiteralExpr : public Expr {
+    std::vector<std::unique_ptr<Expr>> elements;
+    ArrayLiteralExpr(std::vector<std::unique_ptr<Expr>> elems, SourceLocation loc)
+        : elements(std::move(elems)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
+struct IndexExpr : public Expr {
+    std::unique_ptr<Expr> array;
+    std::unique_ptr<Expr> index;
+    IndexExpr(std::unique_ptr<Expr> arr, std::unique_ptr<Expr> idx, SourceLocation loc)
+        : array(std::move(arr)), index(std::move(idx)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
+struct IndexAssignExpr : public Expr {
+    std::unique_ptr<Expr> array;
+    std::unique_ptr<Expr> index;
+    std::unique_ptr<Expr> value;
+    IndexAssignExpr(std::unique_ptr<Expr> arr, std::unique_ptr<Expr> idx, std::unique_ptr<Expr> val, SourceLocation loc)
+        : array(std::move(arr)), index(std::move(idx)), value(std::move(val)) { location = loc; }
+    void accept(ASTVisitor& visitor) override;
+};
+
 // Statements
 struct BlockStmt : public Stmt {
     std::vector<std::unique_ptr<Stmt>> statements;
@@ -285,6 +328,9 @@ public:
     virtual void visit(AssignExpr& node) = 0;
     virtual void visit(UpdateExpr& node) = 0;
     virtual void visit(RangeExpr& node) = 0;
+    virtual void visit(ArrayLiteralExpr& node) = 0;
+    virtual void visit(IndexExpr& node) = 0;
+    virtual void visit(IndexAssignExpr& node) = 0;
 
     virtual void visit(BlockStmt& node) = 0;
     virtual void visit(VarDeclStmt& node) = 0;

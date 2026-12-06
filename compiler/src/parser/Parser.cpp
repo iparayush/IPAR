@@ -88,6 +88,20 @@ std::shared_ptr<Type> Parser::parseType() {
     if (match(TokenType::KwChar)) return Type::makeChar();
     if (match(TokenType::KwVoid)) return Type::makeVoid();
 
+    if (match(TokenType::LBracket)) {
+        auto elem = parseType();
+        int64_t fixedSize = -1;
+        if (match(TokenType::Semicolon)) {
+            const Token& sz = consume(TokenType::IntLiteral, "Expected fixed array size integer",
+                                      "e.g. [int; 5]");
+            if (sz.type == TokenType::IntLiteral) {
+                fixedSize = sz.intValue;
+            }
+        }
+        consume(TokenType::RBracket, "Expected ']' after array element type");
+        return Type::makeArray(elem, fixedSize);
+    }
+
     if (match(TokenType::Identifier)) {
         return std::make_shared<Type>(TypeKind::Custom, previous().lexeme);
     }
@@ -335,7 +349,13 @@ std::unique_ptr<Expr> Parser::parseAssignment() {
             return std::make_unique<AssignExpr>(id->name, std::move(value), loc);
         }
 
-        m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable identifier");
+        IndexExpr* idxExpr = dynamic_cast<IndexExpr*>(expr.get());
+        if (idxExpr) {
+            return std::make_unique<IndexAssignExpr>(
+                std::move(idxExpr->array), std::move(idxExpr->index), std::move(value), loc);
+        }
+
+        m_diag.error("E1006", "Invalid assignment target", loc, 1, "can only assign to a variable or array element");
     } else if (match({TokenType::PlusEqual, TokenType::MinusEqual, TokenType::StarEqual,
                       TokenType::SlashEqual, TokenType::PercentEqual})) {
         TokenType opTok = previous().type;
@@ -495,30 +515,34 @@ std::unique_ptr<Expr> Parser::parseUnary() {
 }
 
 std::unique_ptr<Expr> Parser::parsePrimary() {
-    if (match(TokenType::IntLiteral)) {
-        return std::make_unique<IntLiteralExpr>(previous().intValue, previous().location);
-    }
-    if (match(TokenType::FloatLiteral)) {
-        return std::make_unique<FloatLiteralExpr>(previous().floatValue, previous().location);
-    }
-    if (match(TokenType::KwTrue)) {
-        return std::make_unique<BoolLiteralExpr>(true, previous().location);
-    }
-    if (match(TokenType::KwFalse)) {
-        return std::make_unique<BoolLiteralExpr>(false, previous().location);
-    }
-    if (match(TokenType::StringLiteral)) {
-        return std::make_unique<StringLiteralExpr>(previous().stringValue, previous().location);
-    }
-    if (match(TokenType::CharLiteral)) {
-        return std::make_unique<CharLiteralExpr>(previous().charValue, previous().location);
-    }
+    std::unique_ptr<Expr> expr;
 
-    if (match(TokenType::Identifier)) {
+    if (match(TokenType::IntLiteral)) {
+        expr = std::make_unique<IntLiteralExpr>(previous().intValue, previous().location);
+    } else if (match(TokenType::FloatLiteral)) {
+        expr = std::make_unique<FloatLiteralExpr>(previous().floatValue, previous().location);
+    } else if (match(TokenType::KwTrue)) {
+        expr = std::make_unique<BoolLiteralExpr>(true, previous().location);
+    } else if (match(TokenType::KwFalse)) {
+        expr = std::make_unique<BoolLiteralExpr>(false, previous().location);
+    } else if (match(TokenType::StringLiteral)) {
+        expr = std::make_unique<StringLiteralExpr>(previous().stringValue, previous().location);
+    } else if (match(TokenType::CharLiteral)) {
+        expr = std::make_unique<CharLiteralExpr>(previous().charValue, previous().location);
+    } else if (match(TokenType::LBracket)) {
+        SourceLocation loc = previous().location;
+        std::vector<std::unique_ptr<Expr>> elements;
+        if (!check(TokenType::RBracket)) {
+            do {
+                elements.push_back(parseExpression());
+            } while (match(TokenType::Comma));
+        }
+        consume(TokenType::RBracket, "Expected ']' after array literal");
+        expr = std::make_unique<ArrayLiteralExpr>(std::move(elements), loc);
+    } else if (match(TokenType::Identifier)) {
         std::string name = previous().lexeme;
         SourceLocation loc = previous().location;
 
-        // Check if function call
         if (match(TokenType::LParen)) {
             std::vector<std::unique_ptr<Expr>> args;
             if (!check(TokenType::RParen)) {
@@ -527,27 +551,32 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
                 } while (match(TokenType::Comma));
             }
             consume(TokenType::RParen, "Expected ')' after function arguments");
-            return std::make_unique<CallExpr>(name, std::move(args), loc);
-        }
-
-        if (match({TokenType::PlusPlus, TokenType::MinusMinus})) {
+            expr = std::make_unique<CallExpr>(name, std::move(args), loc);
+        } else if (match({TokenType::PlusPlus, TokenType::MinusMinus})) {
             bool isInc = (previous().type == TokenType::PlusPlus);
             return std::make_unique<UpdateExpr>(name, isInc, false, loc);
+        } else {
+            expr = std::make_unique<IdentifierExpr>(name, loc);
         }
-
-        return std::make_unique<IdentifierExpr>(name, loc);
-    }
-
-    if (match(TokenType::LParen)) {
-        auto expr = parseExpression();
+    } else if (match(TokenType::LParen)) {
+        expr = parseExpression();
         consume(TokenType::RParen, "Expected ')' after expression");
-        return expr;
+    } else {
+        const Token& tok = peek();
+        m_diag.error("E1007", "Expected expression, found '" + tok.lexeme + "'", tok.location, tok.length());
+        advance(); // recover
+        return std::make_unique<IntLiteralExpr>(0, tok.location);
     }
 
-    const Token& tok = peek();
-    m_diag.error("E1007", "Expected expression, found '" + tok.lexeme + "'", tok.location, tok.length());
-    advance(); // recover
-    return std::make_unique<IntLiteralExpr>(0, tok.location);
+    // Postfix indexing (supports a[i], fn()[i], matrix[i][j])
+    while (match(TokenType::LBracket)) {
+        SourceLocation idxLoc = previous().location;
+        auto index = parseExpression();
+        consume(TokenType::RBracket, "Expected ']' after array index");
+        expr = std::make_unique<IndexExpr>(std::move(expr), std::move(index), idxLoc);
+    }
+
+    return expr;
 }
 
 } // namespace ipar

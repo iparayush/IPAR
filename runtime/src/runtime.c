@@ -86,6 +86,105 @@ int64_t ipar_str_eq(const char* a, const char* b) {
     return strcmp(a, b) == 0 ? 1 : 0;
 }
 
+typedef struct {
+    int64_t len;
+    int64_t cap;
+    int64_t* data;
+} IparArray;
+
+void* ipar_array_new(int64_t len) {
+    if (len < 0) len = 0;
+    IparArray* arr = (IparArray*)malloc(sizeof(IparArray));
+    if (!arr) {
+        fprintf(stderr, "ipar runtime error: out of memory in ipar_array_new\n");
+        exit(1);
+    }
+    arr->len = len;
+    arr->cap = len > 4 ? len : 4;
+    arr->data = (int64_t*)calloc((size_t)arr->cap, sizeof(int64_t));
+    if (!arr->data) {
+        fprintf(stderr, "ipar runtime error: out of memory allocating array data\n");
+        exit(1);
+    }
+    return arr;
+}
+
+int64_t ipar_array_len(void* raw) {
+    IparArray* arr = (IparArray*)raw;
+    return arr ? arr->len : 0;
+}
+
+static void ipar_array_check_bounds(const IparArray* arr, int64_t idx) {
+    if (!arr || idx < 0 || idx >= arr->len) {
+        int64_t len = arr ? arr->len : 0;
+        fprintf(stderr, "ipar panic: array index %lld out of bounds for length %lld\n",
+                (long long)idx, (long long)len);
+        exit(1);
+    }
+}
+
+int64_t ipar_array_get(void* raw, int64_t idx) {
+    IparArray* arr = (IparArray*)raw;
+    ipar_array_check_bounds(arr, idx);
+    return arr->data[idx];
+}
+
+void ipar_array_set(void* raw, int64_t idx, int64_t val) {
+    IparArray* arr = (IparArray*)raw;
+    ipar_array_check_bounds(arr, idx);
+    arr->data[idx] = val;
+}
+
+void ipar_array_push(void* raw, int64_t val) {
+    IparArray* arr = (IparArray*)raw;
+    if (!arr) {
+        fprintf(stderr, "ipar panic: push on null array\n");
+        exit(1);
+    }
+    if (arr->len >= arr->cap) {
+        int64_t newCap = arr->cap > 0 ? arr->cap * 2 : 4;
+        int64_t* next = (int64_t*)realloc(arr->data, (size_t)newCap * sizeof(int64_t));
+        if (!next) {
+            fprintf(stderr, "ipar runtime error: out of memory in ipar_array_push\n");
+            exit(1);
+        }
+        arr->data = next;
+        arr->cap = newCap;
+    }
+    arr->data[arr->len++] = val;
+}
+
+double ipar_array_get_f64(void* raw, int64_t idx) {
+    int64_t bits = ipar_array_get(raw, idx);
+    double out = 0.0;
+    memcpy(&out, &bits, sizeof(double));
+    return out;
+}
+
+void ipar_array_set_f64(void* raw, int64_t idx, double val) {
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    ipar_array_set(raw, idx, bits);
+}
+
+void ipar_array_push_f64(void* raw, double val) {
+    int64_t bits = 0;
+    memcpy(&bits, &val, sizeof(double));
+    ipar_array_push(raw, bits);
+}
+
+void* ipar_array_get_ptr(void* raw, int64_t idx) {
+    return (void*)(intptr_t)ipar_array_get(raw, idx);
+}
+
+void ipar_array_set_ptr(void* raw, int64_t idx, void* val) {
+    ipar_array_set(raw, idx, (int64_t)(intptr_t)val);
+}
+
+void ipar_array_push_ptr(void* raw, void* val) {
+    ipar_array_push(raw, (int64_t)(intptr_t)val);
+}
+
 const char* ipar_input(void) {
     size_t cap = 128;
     size_t len = 0;

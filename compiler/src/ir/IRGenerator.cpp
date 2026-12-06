@@ -87,6 +87,7 @@ IRType IRGenerator::astTypeToIRType(const Type* type) const {
         case TypeKind::Bool: return IRType::I1;
         case TypeKind::String: return IRType::Ptr;
         case TypeKind::Char: return IRType::I64;
+        case TypeKind::Array: return IRType::Ptr;
         case TypeKind::Custom: return IRType::Ptr;
     }
     return IRType::I64;
@@ -356,6 +357,15 @@ void IRGenerator::visit(CallExpr& node) {
         }
     } else if (node.callee == "input") {
         targetCallee = "ipar_input";
+    } else if (node.callee == "len") {
+        targetCallee = "ipar_array_len";
+    } else if (node.callee == "push") {
+        targetCallee = "ipar_array_push";
+        if (!node.args.empty() && node.args[0]->inferredType && node.args[0]->inferredType->elementType) {
+            auto et = node.args[0]->inferredType->elementType;
+            if (et->isFloat()) targetCallee = "ipar_array_push_f64";
+            else if (et->isString() || et->isArray()) targetCallee = "ipar_array_push_ptr";
+        }
     }
 
     auto inst = std::make_unique<IRInstruction>();
@@ -425,6 +435,89 @@ void IRGenerator::visit(RangeExpr& node) {
     // Handled in ForStmt
 }
 
+void IRGenerator::visit(ArrayLiteralExpr& node) {
+    std::string arrReg = newReg();
+    auto newCall = std::make_unique<IRInstruction>();
+    newCall->opcode = IROpcode::Call;
+    newCall->callee = "ipar_array_new";
+    newCall->type = IRType::Ptr;
+    newCall->dest = IROperand::makeReg(arrReg);
+    newCall->operands = {IROperand::makeImmInt(static_cast<int64_t>(node.elements.size()))};
+    emit(std::move(newCall));
+
+    std::string setFn = "ipar_array_set";
+    if (node.inferredType && node.inferredType->elementType) {
+        auto et = node.inferredType->elementType;
+        if (et->isFloat()) setFn = "ipar_array_set_f64";
+        else if (et->isString() || et->isArray()) setFn = "ipar_array_set_ptr";
+    }
+
+    for (size_t i = 0; i < node.elements.size(); ++i) {
+        node.elements[i]->accept(*this);
+        IROperand elemVal = m_lastValue;
+        auto setCall = std::make_unique<IRInstruction>();
+        setCall->opcode = IROpcode::Call;
+        setCall->callee = setFn;
+        setCall->type = IRType::Void;
+        setCall->operands = {IROperand::makeReg(arrReg), IROperand::makeImmInt(static_cast<int64_t>(i)), elemVal};
+        emit(std::move(setCall));
+    }
+
+    m_lastValue = IROperand::makeReg(arrReg);
+}
+
+void IRGenerator::visit(IndexExpr& node) {
+    node.array->accept(*this);
+    IROperand arrVal = m_lastValue;
+
+    node.index->accept(*this);
+    IROperand idxVal = m_lastValue;
+
+    std::string getFn = "ipar_array_get";
+    IRType retIR = astTypeToIRType(node.inferredType.get());
+    if (node.inferredType) {
+        if (node.inferredType->isFloat()) getFn = "ipar_array_get_f64";
+        else if (node.inferredType->isString() || node.inferredType->isArray()) getFn = "ipar_array_get_ptr";
+    }
+
+    std::string dst = newReg();
+    auto getCall = std::make_unique<IRInstruction>();
+    getCall->opcode = IROpcode::Call;
+    getCall->callee = getFn;
+    getCall->type = retIR;
+    getCall->dest = IROperand::makeReg(dst);
+    getCall->operands = {arrVal, idxVal};
+    emit(std::move(getCall));
+
+    m_lastValue = IROperand::makeReg(dst);
+}
+
+void IRGenerator::visit(IndexAssignExpr& node) {
+    node.array->accept(*this);
+    IROperand arrVal = m_lastValue;
+
+    node.index->accept(*this);
+    IROperand idxVal = m_lastValue;
+
+    node.value->accept(*this);
+    IROperand val = m_lastValue;
+
+    std::string setFn = "ipar_array_set";
+    if (node.inferredType) {
+        if (node.inferredType->isFloat()) setFn = "ipar_array_set_f64";
+        else if (node.inferredType->isString() || node.inferredType->isArray()) setFn = "ipar_array_set_ptr";
+    }
+
+    auto setCall = std::make_unique<IRInstruction>();
+    setCall->opcode = IROpcode::Call;
+    setCall->callee = setFn;
+    setCall->type = IRType::Void;
+    setCall->operands = {arrVal, idxVal, val};
+    emit(std::move(setCall));
+
+    m_lastValue = val;
+}
+
 void IRGenerator::visit(BlockStmt& node) {
     pushEnv();
     for (auto& s : node.statements) {
@@ -448,6 +541,21 @@ void IRGenerator::visit(VarDeclStmt& node) {
         storeInst->opcode = IROpcode::Store;
         storeInst->type = varType;
         storeInst->operands = {initVal, IROperand::makeReg(ptrReg)};
+        emit(std::move(storeInst));
+    } else if (node.declaredType && node.declaredType->isArray() && node.declaredType->arraySize >= 0) {
+        std::string arrReg = newReg();
+        auto newCall = std::make_unique<IRInstruction>();
+        newCall->opcode = IROpcode::Call;
+        newCall->callee = "ipar_array_new";
+        newCall->type = IRType::Ptr;
+        newCall->dest = IROperand::makeReg(arrReg);
+        newCall->operands = {IROperand::makeImmInt(node.declaredType->arraySize)};
+        emit(std::move(newCall));
+
+        auto storeInst = std::make_unique<IRInstruction>();
+        storeInst->opcode = IROpcode::Store;
+        storeInst->type = IRType::Ptr;
+        storeInst->operands = {IROperand::makeReg(arrReg), IROperand::makeReg(ptrReg)};
         emit(std::move(storeInst));
     }
 }

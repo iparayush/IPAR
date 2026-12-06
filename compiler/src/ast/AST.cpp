@@ -41,6 +41,9 @@ void CallExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void AssignExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void UpdateExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void RangeExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void ArrayLiteralExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void IndexExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
+void IndexAssignExpr::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 
 void BlockStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
 void VarDeclStmt::accept(ASTVisitor& visitor) { visitor.visit(*this); }
