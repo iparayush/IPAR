@@ -175,6 +175,10 @@
     document.addEventListener("click", (e) => {
       const btn = e.target.closest(".copy-btn");
       if (!btn) return;
+      if (btn.dataset.copyText) {
+        copyToClipboard(btn.dataset.copyText, btn);
+        return;
+      }
       if (btn.dataset.copyTarget) {
         const target = document.getElementById(btn.dataset.copyTarget);
         if (target) copyToClipboard(target.dataset.rawCode || target.textContent, btn);

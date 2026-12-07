@@ -31,6 +31,10 @@
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --max-w: 1120px;
   --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-panel: 0 16px 38px rgba(0, 0, 0, 0.28);
+  --space-section-desktop: 88px;
+  --space-section-mobile: 48px;
 }
 
 :root[data-theme="light"] {
@@ -283,8 +287,67 @@ pre code {
 }
 
 .hero-h1 {
-  font-size: clamp(1.9rem, 4vw, 3rem);
-  margin-bottom: 0.8rem;
+  font-size: clamp(2.1rem, 3.4vw, 3.25rem);
+  line-height: 1.12;
+  margin-bottom: 0.9rem;
+}
+
+.hero-cursor {
+  display: inline-block;
+  width: 0.52em;
+  height: 0.95em;
+  vertical-align: -0.1em;
+  margin-left: 0.2rem;
+  background: var(--accent);
+  animation: blinkCursor 1.1s steps(2, start) infinite;
+}
+
+@keyframes blinkCursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cursor {
+    animation: none;
+  }
+}
+
+.hero-quick-install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 0.95rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--code-ink);
+}
+
+.hero-quick-install code {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--muted);
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.status-pill strong {
+  color: var(--accent-text);
 }
 
 .lead {

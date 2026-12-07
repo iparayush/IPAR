@@ -66,19 +66,24 @@
 
   <main id="main">
     <section class="page-hero">
-      <div class="container grid-2" style="align-items:start;">
+      <div class="container grid-2" style="align-items:center;">
         <div>
           <p class="eyebrow">C++20 Compiler &middot; Native LLVM &middot; MIT License</p>
-          <h1 class="hero-h1">A small statically typed language that compiles to native machine code.</h1>
+          <h1 class="hero-h1">A small static language compiled to native code.<span class="hero-cursor" aria-hidden="true"></span></h1>
           <p class="lead">
-            IPAR compiles readable <code>.ipar</code> source files ahead of time through LLVM IR and host <code>clang</code> with zero VM overhead, clear Rust-style diagnostics, and a complete 30-chapter compiler book.
+            IPAR compiles readable <code>.ipar</code> source files ahead of time through LLVM IR and host <code>clang</code> with zero VM overhead, clear diagnostics, and a 30-chapter compiler book.
           </p>
           <div class="btn-row">
             <a class="btn btn-primary" href="get-started.html">Get started</a>
             <a class="btn" href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
           </div>
-          <div class="notice">
-            <strong>Alpha status (<span data-site-version>0.1.0-alpha</span>):</strong> LLVM backend is the default across macOS &amp; Linux; the experimental <code>--backend arm64</code> emitter is integer-only.
+          <div class="hero-quick-install">
+            <code id="hero-npx-cmd">$ npx ipar-lang run examples/hello.ipar</code>
+            <button type="button" class="copy-btn" data-copy-text="npx ipar-lang run examples/hello.ipar">Copy</button>
+          </div>
+          <div class="status-pill">
+            <strong><span data-site-version>0.1.0-alpha</span></strong>
+            <span>LLVM default (macOS/Linux) &middot; ARM64 integer-only</span>
           </div>
         </div>
 
@@ -112,7 +117,7 @@ fn main() {
     println(fibonacci(7));
 }</code></pre>
           <div class="output-panel">
-            <div class="output-label"><span>$ iparc run examples/math.ipar (sample output)</span><span>exit 0</span></div>
+            <div class="output-label"><span class="output-prompt">$ iparc run examples/math.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
             <pre class="output-pre">factorial(5) = 120
 fibonacci(7) = 13</pre>
           </div>
