@@ -44,33 +44,69 @@
       .replace(/>/g, "&gt;");
   }
 
-  // Mirrors token rules from editors/vscode/syntaxes/ipar.tmLanguage.json
+  // Single-pass tokenizer mirroring editors/vscode/syntaxes/ipar.tmLanguage.json.
+  // Preserves every character cleanly without re-scanning generated HTML spans.
+  const CONTROL_KW = new Set(["if", "else", "while", "for", "in", "return", "break", "continue"]);
+  const DECL_KW = new Set(["fn", "let", "const", "struct", "import"]);
+  const TYPES = new Set(["int", "float", "bool", "string", "char", "void"]);
+  const BOOLS = new Set(["true", "false"]);
+  const BUILTINS = new Set([
+    "print", "println", "Show", "input", "len", "push", "substring",
+    "to_string", "parse_int", "panic", "assert", "read_file", "write_file",
+    "file_exists", "ipar_exit"
+  ]);
+
+  const TOKEN_RE = /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\b[0-9]+\.[0-9]+\b|\b[0-9]+\b|\b[a-zA-Z_][a-zA-Z0-9_]*\b|->|\.\.|\+\+|--|\+=|-=|\*=|\/=|%=|==|!=|<=|>=|&&|\|\||[+\-*/%=<>!(){}\[\]:;,.])/g;
+
   function highlightIpar(raw) {
-    const tokens = [];
-    const stash = (html) => {
-      const marker = `\u0000${tokens.length}\u0000`;
-      tokens.push(html);
-      return marker;
-    };
+    const source = String(raw);
+    let out = "";
+    let lastIndex = 0;
+    TOKEN_RE.lastIndex = 0;
 
-    let s = escapeHtml(raw);
-    s = s.replace(/(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g, (m) => stash(`<span class="tok-com">${m}</span>`));
-    s = s.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g, (m) => stash(`<span class="tok-str">${m}</span>`));
-    s = s.replace(/\b(if|else|while|for|in|return|break|continue)\b/g, '<span class="tok-kw">$1</span>');
-    s = s.replace(/\b(fn|let|const|struct|import)\b/g, '<span class="tok-decl">$1</span>');
-    s = s.replace(/\b(int|float|bool|string|char|void)\b/g, '<span class="tok-type">$1</span>');
-    s = s.replace(/\b(true|false)\b/g, '<span class="tok-bool">$1</span>');
-    s = s.replace(
-      /\b(print|println|Show|input|len|push|substring|to_string|parse_int|panic|assert|read_file|write_file|file_exists|ipar_exit)\b/g,
-      '<span class="tok-builtin">$1</span>'
-    );
-    s = s.replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()/g, (m) => {
-      if (m.includes("class=")) return m;
-      return `<span class="tok-fn">${m}</span>`;
-    });
-    s = s.replace(/\b(\d+\.\d+|\d+)\b/g, '<span class="tok-num">$1</span>');
+    let m;
+    while ((m = TOKEN_RE.exec(source)) !== null) {
+      if (m.index > lastIndex) {
+        out += escapeHtml(source.slice(lastIndex, m.index));
+      }
+      const tok = m[0];
+      const escaped = escapeHtml(tok);
 
-    return s.replace(/\u0000(\d+)\u0000/g, (_, idx) => tokens[Number(idx)]);
+      if (tok.startsWith("//") || tok.startsWith("/*")) {
+        out += `<span class="tok-com">${escaped}</span>`;
+      } else if (tok.startsWith('"') || tok.startsWith("'")) {
+        out += `<span class="tok-str">${escaped}</span>`;
+      } else if (/^[0-9]/.test(tok)) {
+        out += `<span class="tok-num">${escaped}</span>`;
+      } else if (/^[a-zA-Z_]/.test(tok)) {
+        if (CONTROL_KW.has(tok)) {
+          out += `<span class="tok-kw">${escaped}</span>`;
+        } else if (DECL_KW.has(tok)) {
+          out += `<span class="tok-decl">${escaped}</span>`;
+        } else if (TYPES.has(tok)) {
+          out += `<span class="tok-type">${escaped}</span>`;
+        } else if (BOOLS.has(tok)) {
+          out += `<span class="tok-bool">${escaped}</span>`;
+        } else if (BUILTINS.has(tok)) {
+          out += `<span class="tok-builtin">${escaped}</span>`;
+        } else {
+          const rest = source.slice(TOKEN_RE.lastIndex);
+          if (/^\s*\(/.test(rest)) {
+            out += `<span class="tok-fn">${escaped}</span>`;
+          } else {
+            out += escaped;
+          }
+        }
+      } else {
+        out += `<span class="tok-op">${escaped}</span>`;
+      }
+      lastIndex = TOKEN_RE.lastIndex;
+    }
+
+    if (lastIndex < source.length) {
+      out += escapeHtml(source.slice(lastIndex));
+    }
+    return out;
   }
 
   window.iparHighlight = highlightIpar;

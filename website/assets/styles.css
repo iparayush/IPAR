@@ -15,16 +15,17 @@
   --ok-bg: rgba(52, 211, 153, 0.14);
   --err: #fca5a5;
   --err-bg: rgba(248, 113, 113, 0.14);
-  --code-ink: #e2e8f0;
-  --code-muted: #7c8b9c;
-  --tok-kw: #ff8b57;
-  --tok-decl: #ffa94d;
-  --tok-type: #67e8f9;
+  --code-ink: #f1f5f9;
+  --code-muted: #94a3b8;
+  --tok-kw: #ff925e;
+  --tok-decl: #ff925e;
+  --tok-type: #5eead4;
   --tok-bool: #c4b5fd;
-  --tok-builtin: #93c5fd;
+  --tok-builtin: #7dd3fc;
   --tok-str: #86efac;
   --tok-num: #fcd34d;
-  --tok-com: #7e8e9f;
+  --tok-com: #94a3b8;
+  --tok-op: #cbd5e1;
   --tok-fn: #7dd3fc;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -138,12 +139,21 @@ h1, h2, h3, h4 {
   margin-top: 0;
 }
 
-code {
+:not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.88em;
   background: var(--surface-2);
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
+}
+
+pre code {
+  font-family: inherit;
+  font-size: inherit;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
 }
 
 .container {
@@ -440,7 +450,7 @@ code {
 .tok-builtin { color: var(--tok-builtin); }
 .tok-str { color: var(--tok-str); }
 .tok-num { color: var(--tok-num); }
-.tok-op { color: #e2e8f0; }
+.tok-op { color: var(--tok-op); }
 .tok-fn { color: var(--tok-fn); }
 .tok-com { color: var(--tok-com); font-style: italic; }
 
