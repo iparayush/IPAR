@@ -30,11 +30,10 @@
 
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
-    const btn = document.getElementById("theme-toggle");
-    if (btn) {
+    document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(theme === "light"));
       btn.textContent = theme === "light" ? "Theme: Light" : "Theme: Dark";
-    }
+    });
   }
 
   function escapeHtml(text) {
@@ -194,12 +193,42 @@
 
   function initThemeAndNav() {
     applyTheme(resolveInitialTheme());
-    const toggle = document.getElementById("theme-toggle");
-    if (toggle) {
+    document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
       toggle.addEventListener("click", () => {
         const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
         safeSetStorage(THEME_KEY, next);
         applyTheme(next);
+      });
+    });
+
+    const header = document.querySelector(".site-header");
+    if (header) {
+      const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+    }
+
+    const moreBtn = document.querySelector(".nav-more-btn");
+    const moreMenu = document.querySelector(".nav-more-menu");
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = moreMenu.hidden;
+        moreMenu.hidden = !open;
+        moreBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        if (!moreMenu.hidden && !e.target.closest(".nav-more")) {
+          moreMenu.hidden = true;
+          moreBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !moreMenu.hidden) {
+          moreMenu.hidden = true;
+          moreBtn.setAttribute("aria-expanded", "false");
+          moreBtn.focus();
+        }
       });
     }
 
@@ -221,11 +250,11 @@
 
   function initSearchModal(data) {
     const backdrop = document.getElementById("search-modal");
-    const openBtn = document.getElementById("search-open");
+    const openBtns = document.querySelectorAll("[data-search-open], #search-open");
     const closeBtn = document.getElementById("search-close");
     const input = document.getElementById("search-input");
     const results = document.getElementById("search-results");
-    if (!backdrop || !openBtn || !input || !results) return;
+    if (!backdrop || !openBtns.length || !input || !results) return;
 
     const entries = [
       ...(data.searchIndex || []),
@@ -262,7 +291,9 @@
         .join("");
     }
 
-    function openModal() {
+    let lastOpener = null;
+    function openModal(opener) {
+      lastOpener = opener || openBtns[0];
       backdrop.hidden = false;
       render(input.value);
       setTimeout(() => input.focus(), 10);
@@ -270,10 +301,10 @@
 
     function closeModal() {
       backdrop.hidden = true;
-      openBtn.focus();
+      if (lastOpener) lastOpener.focus();
     }
 
-    openBtn.addEventListener("click", openModal);
+    openBtns.forEach((btn) => btn.addEventListener("click", () => openModal(btn)));
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeModal();

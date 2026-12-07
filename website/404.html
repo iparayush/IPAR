@@ -22,19 +22,29 @@
         <span>IPAR</span>
         <span class="badge" data-site-version>0.1.0-alpha</span>
       </a>
+
       <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
-        <a href="index.html">Home</a>
         <a href="get-started.html">Get Started</a>
         <a href="tour.html">Tour</a>
         <a href="reference.html">Reference</a>
         <a href="examples.html">Examples</a>
         <a href="book.html">Book</a>
-        <a href="internals.html">Internals</a>
-        <a href="roadmap.html">Roadmap</a>
+        <div class="nav-more">
+          <button class="nav-more-btn" type="button" aria-expanded="false" aria-controls="more-menu">More &#9662;</button>
+          <div id="more-menu" class="nav-more-menu" hidden>
+            <a href="internals.html">Internals</a>
+            <a href="roadmap.html">Roadmap</a>
+          </div>
+        </div>
+        <div class="nav-mobile-actions">
+          <button class="icon-btn" type="button" data-search-open aria-label="Search documentation">Search /</button>
+          <button class="icon-btn" type="button" data-theme-toggle aria-pressed="false">Theme: Dark</button>
+        </div>
       </nav>
+
       <div class="header-controls">
-        <button id="search-open" class="icon-btn" type="button">Search /</button>
-        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="search-open" class="icon-btn desktop-only" type="button" aria-label="Search documentation">Search /</button>
+        <button id="theme-toggle" class="icon-btn desktop-only" type="button" data-theme-toggle aria-pressed="false">Theme: Dark</button>
         <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
