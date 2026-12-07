@@ -1,7 +1,8 @@
 :root {
   --bg: #0b0e12;
-  --surface: #12171e;
-  --surface-2: #182029;
+  --bg-band: #10151c;
+  --surface: #131922;
+  --surface-2: #1a222d;
   --code-bg: #080b0f;
   --ink: #eef2f6;
   --muted: #9ba8b8;
@@ -29,7 +30,9 @@
   --tok-fn: #7dd3fc;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --max-w: 1120px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --container: 1280px;
+  --container-wide: 1440px;
   --radius: 6px;
   --radius-lg: 10px;
   --shadow-panel: 0 16px 38px rgba(0, 0, 0, 0.28);
@@ -44,8 +47,9 @@
 
 :root[data-theme="light"] {
   --bg: #f6f5f1;
+  --bg-band: #eceae2;
   --surface: #ffffff;
-  --surface-2: #ebe9e1;
+  --surface-2: #e7e4da;
   --code-bg: #11161d;
   --ink: #141920;
   --muted: #4b5563;
@@ -164,7 +168,12 @@ pre code {
 }
 
 .container {
-  width: min(var(--max-w), calc(100% - 2rem));
+  width: min(100% - 2 * var(--gutter), var(--container));
+  margin-inline: auto;
+}
+
+.container-wide {
+  width: min(100% - 2 * var(--gutter), var(--container-wide));
   margin-inline: auto;
 }
 
@@ -331,19 +340,106 @@ pre code {
 
 /* Main Layout */
 .section {
+  width: 100%;
   padding: var(--space-11) 0;
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+main > section.section:nth-of-type(even) {
+  background: var(--bg-band);
 }
 
 .page-hero {
+  width: 100%;
   position: relative;
   padding: 4.5rem 0 4rem;
   border-bottom: 1px solid var(--border);
+  background-color: var(--bg);
   background-image:
     linear-gradient(to bottom, transparent 45%, var(--bg) 100%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+.docs-band {
+  width: 100%;
+  padding: var(--space-6) 0 var(--space-11);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-band);
+}
+
+.docs-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 48px);
+  align-items: start;
+}
+
+.docs-toc {
+  position: sticky;
+  top: 84px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.docs-toc h2 {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-text);
+  margin-bottom: 0.75rem;
+}
+
+.docs-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.docs-toc a {
+  color: var(--muted);
+  display: block;
+  padding: 0.25rem 0.45rem;
+  border-radius: 4px;
+}
+
+.docs-toc a:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.docs-article {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+}
+
+.docs-section {
+  scroll-margin-top: 84px;
+}
+
+.docs-prose {
+  max-width: 70ch;
+}
+
+@media (max-width: 1023px) {
+  .docs-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-toc {
+    position: static;
+  }
 }
 
 .section-label {
@@ -496,6 +592,12 @@ pre code {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
+}
+
+.grid-auto-fill {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.15rem;
 }
 
 @media (max-width: 1099px) {
@@ -875,9 +977,11 @@ tr:last-child td {
 
 /* Footer */
 .site-footer {
+  width: 100%;
   padding: 3rem 0 2.5rem;
   font-size: 0.86rem;
   color: var(--muted);
+  background: var(--bg-band);
 }
 
 .footer-cols {
