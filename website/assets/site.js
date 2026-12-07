@@ -111,10 +111,46 @@
 
   window.iparHighlight = highlightIpar;
 
+  function renderHighlightedLines(raw) {
+    const lines = String(raw).split("\n");
+    if (lines.length <= 1) return highlightIpar(raw);
+    return lines
+      .map((line, i) => {
+        const html = highlightIpar(line);
+        return `<span class="code-line"><span class="code-ln" aria-hidden="true">${i + 1}</span><span>${html || " "}</span></span>`;
+      })
+      .join("");
+  }
+
+  function decorateCodeHead(head) {
+    if (!head || head.dataset.decorated) return;
+    const first = head.firstElementChild;
+    if (first && !head.querySelector(".term-dots")) {
+      const wrap = document.createElement("span");
+      wrap.className = "code-title-wrap";
+      const dots = document.createElement("span");
+      dots.className = "term-dots";
+      dots.setAttribute("aria-hidden", "true");
+      dots.innerHTML = "<span></span><span></span><span></span>";
+      first.classList.add("code-tab-name");
+      head.insertBefore(wrap, first);
+      wrap.appendChild(dots);
+      wrap.appendChild(first);
+    }
+    head.dataset.decorated = "1";
+  }
+
   function highlightAllCodeBlocks() {
+    document.querySelectorAll(".code-head").forEach(decorateCodeHead);
     document.querySelectorAll("code.language-ipar").forEach((el) => {
       if (!el.dataset.highlighted) {
-        el.innerHTML = highlightIpar(el.textContent);
+        const raw = el.textContent;
+        const pre = el.closest("pre");
+        if (pre) {
+          pre.dataset.rawCode = raw;
+          if (raw.includes("\n")) pre.classList.add("has-line-numbers");
+        }
+        el.innerHTML = renderHighlightedLines(raw);
         el.dataset.highlighted = "1";
       }
     });
@@ -129,7 +165,7 @@
       setTimeout(() => {
         btn.textContent = old;
         btn.classList.remove("copied");
-      }, 1400);
+      }, 1500);
     } catch {
       btn.textContent = "Copy failed";
     }
@@ -141,13 +177,13 @@
       if (!btn) return;
       if (btn.dataset.copyTarget) {
         const target = document.getElementById(btn.dataset.copyTarget);
-        if (target) copyToClipboard(target.textContent, btn);
+        if (target) copyToClipboard(target.dataset.rawCode || target.textContent, btn);
         return;
       }
       const box = btn.closest(".code-box");
       if (box) {
         const pre = box.querySelector(".code-body");
-        if (pre) copyToClipboard(pre.textContent, btn);
+        if (pre) copyToClipboard(pre.dataset.rawCode || pre.textContent, btn);
       }
     });
   }
@@ -288,8 +324,12 @@
     const render = (id) => {
       const ex = subset.find((item) => item.id === id) || subset[0];
       if (!ex) return;
-      if (fileEl) fileEl.textContent = `${ex.file} (sample output)`;
-      codeEl.innerHTML = highlightIpar(ex.code);
+      if (fileEl) fileEl.textContent = ex.file;
+      codeEl.dataset.rawCode = ex.code;
+      codeEl.classList.toggle("has-line-numbers", ex.code.includes("\n"));
+      codeEl.innerHTML = renderHighlightedLines(ex.code);
+      const promptEl = document.getElementById("try-prompt");
+      if (promptEl) promptEl.textContent = `$ iparc run ${ex.file}`;
       outEl.textContent = ex.output;
     };
 
@@ -319,14 +359,15 @@
                 <button type="button" class="copy-btn">Copy</button>
               </div>
             </div>
-            <pre class="code-body"><code class="language-ipar">${highlightIpar(ex.code)}</code></pre>
+            <pre class="code-body ${ex.code.includes("\n") ? "has-line-numbers" : ""}" data-raw-code="${escapeHtml(ex.code)}"><code class="language-ipar">${renderHighlightedLines(ex.code)}</code></pre>
             <div class="output-panel">
-              <div class="output-label"><span>Verified output ($ iparc run ${escapeHtml(ex.file)})</span><span>exit 0</span></div>
+              <div class="output-label"><span class="output-prompt">$ iparc run ${escapeHtml(ex.file)}</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
               <pre class="output-pre">${escapeHtml(ex.output)}</pre>
             </div>
           </article>`
         )
         .join("");
+      grid.querySelectorAll(".code-head").forEach(decorateCodeHead);
     };
 
     if (filterInput) {
