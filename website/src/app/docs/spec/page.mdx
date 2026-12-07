@@ -1,0 +1,11 @@
+# IPAR Compiler Pipeline Specification (MDX)
+
+This MDX document demonstrates native `@next/mdx` documentation support inside the official IPAR website.
+
+## Compilation Flow (`v0.1.0-alpha`)
+
+1. **Lexer (`Lexer.cpp`):** Scans UTF-8 bytes into keywords, identifiers, numbers, strings, and comments (`E0001`–`E0009`, `W0001`).
+2. **Parser (`Parser.cpp`):** Builds AST declarations and expressions with Pratt operator precedence (`E1001`–`E1007`).
+3. **Import Resolver (`Driver.cpp`):** Loads relative files and `stdlib/` modules with cycle detection (`E1008`, `E1009`).
+4. **Semantic Analyzer (`SemanticAnalyzer.cpp`):** Checks types, `const` immutability, loop flow, and return paths (`E0012`–`E0013`, `E2001`–`E2035`).
+5. **IR & Codegen:** Emits target-independent IPAR IR, lowers to LLVM IR (`LLVMIRCodeGen`) or experimental ARM64 assembly (`ARM64CodeGen`), and links `libipar_runtime.a` via `clang`.

@@ -1,6 +1,0 @@
-# Custom Domain Placeholder for GitHub Pages
-# To use a custom domain (e.g. ipar-lang.org):
-# 1. Replace this entire file with a single line containing your domain:
-#    ipar-lang.org
-# 2. Configure DNS A / AAAA / CNAME records pointing to GitHub Pages.
-# 3. Enforce HTTPS in Repository Settings -> Pages.

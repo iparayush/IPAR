@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="IPAR icon">
-  <rect width="64" height="64" rx="10" fill="#0d1117"/>
-  <rect x="2" y="2" width="60" height="60" rx="8" fill="none" stroke="#ff6b2c" stroke-width="3"/>
-  <text x="32" y="42" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-weight="700" font-size="28" fill="#ff6b2c">&gt;_</text>
-</svg>
