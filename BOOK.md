@@ -83,101 +83,138 @@ Whether you are a college student writing your first line of code, an experience
 
 # Chapter 1: Introduction to IPAR
 
-### Learning Objectives
-By the end of this chapter, you will:
-- Understand what the IPAR programming language is and why it was created.
-- Comprehend the critical difference between interpreted, transpiled, and natively compiled languages.
-- Discover the high-level roadmap of how IPAR translates human-written code into CPU instructions.
-- Learn why Apple Silicon (ARM64) was selected as the first native compilation target.
+When you run a script in a language like Python, an interpreter reads your file and executes instructions on your behalf while the program is running. That extra layer makes writing quick scripts pleasant, but it hides what the processor is actually doing and adds memory and startup overhead every time your code runs.
+
+Move to the other end of the spectrum—C or C++—and the hardware is right in front of you. Your code compiles directly into machine instructions for the CPU. The catch is decades of historical baggage: preprocessor macros, header files, cryptic linker errors, and toolchains that feel intimidating when you just want to understand how programs become native executables.
+
+**IPAR** was created to sit cleanly in the middle. It is a statically typed, ahead-of-time compiled systems language whose source files end in `.ipar`, compiled by the `iparc` compiler written in C++20 and linked against a small C static runtime (`libipar_runtime.a`). The language syntax stays clean and approachable, while the compiler remains small enough that you can read its source code and follow every step from text file to native executable.
 
 ---
 
-### 1.1 What is IPAR?
+## Why Build IPAR?
 
-**IPAR** is a modern, statically typed, natively compiled systems programming language designed from the ground up by Ayush Suresh Ipar. 
+Most programmers spend years writing code without ever seeing how a text file turns into something macOS or Linux can launch as a standalone binary. Textbooks often make compilers sound like giant black boxes built only inside research labs.
 
-In today’s computing world, languages often lean towards one of two extremes:
-1. **High-level scripting languages** (Python, JavaScript): Easy to read, but slow because they rely on interpreters or just-in-time (JIT) virtual machines that add heavy memory and CPU overhead.
-2. **Traditional systems languages** (C, C++): Blazing fast, but burdened by decades of legacy syntax, confusing header files, unsafe defaults, and complex tooling.
+Building IPAR started from a straightforward idea: design a real language whose syntax stays readable for beginners, yet whose compiler architecture stays transparent enough to serve as a practical tour of systems programming. Nothing in `iparc` uses a bytecode virtual machine or delegates `.ipar` parsing to Python or GCC. Instead, the compiler itself scans characters, builds syntax trees, checks types, lowers code into an intermediate form, and hands standard target representations to host `clang` to produce real native executables.
 
-IPAR was designed to provide the best of both worlds:
-- A clean, concise syntax that reads like modern high-level code.
-- Direct compilation to native machine instructions for maximum hardware performance.
-- Absolute transparency into how the compiler operates under the hood.
+Whether your goal is to write fast command-line programs in IPAR or to understand how compilers actually work from the inside out, every feature in the language connects directly to real compiler code you can inspect.
 
 ---
 
-### 1.2 Interpreted vs. Transpiled vs. Native Compiled
+## Interpreted, Bytecode, and Native Compilation
 
-To appreciate IPAR, it is vital to understand how computers run programs:
+To see where IPAR fits, compare the three main ways programming languages turn source text into running software.
+
+In an **interpreted language**, a separate program (the interpreter) stays loaded in memory and evaluates your statements one by one while the program executes. In a **bytecode or JIT virtual machine** language, a compiler first translates your code into instructions for an imaginary CPU, and a runtime VM interprets or compiles those instructions on the fly.
+
+In a **natively compiled language** like IPAR, compilation happens ahead of time before a user ever runs the binary:
 
 ```text
-Interpreted Language (e.g. Python):
-Source Code ──► Interpreter Virtual Machine ──► Slow Emulated Execution
-
-Transpiled Language:
-Source Code ──► Generates C / JS ──► Secondary Compiler ──► Executable
-
-Native Compiled Language (IPAR):
-IPAR Code (*.ipar) ──► IPAR Compiler (iparc) ──► Machine Code Binary (Mach-O) ──► Direct CPU Execution
+Source (*.ipar) ─► Lexer ─► Parser (AST) ─► Semantic Analyzer ─► IPAR IR
+                                                                    │
+               ┌────────────────────────────────────────────────────┴──────────────────────┐
+               ▼                                                                           ▼
+    LLVM IR Backend (Default)                                                  ARM64 Backend (Experimental)
+    Emits .ll for macOS & Linux                                                Integer-only AArch64 .s
+               └──────────────────────────► clang + libipar_runtime.a ◄────────────────────┘
+                                                        │
+                                                        ▼
+                                            Native Executable (Mach-O / ELF)
 ```
 
-When you compile an IPAR program with `iparc`, the compiler does not call Python, does not generate C code behind your back, and does not run a bytecode virtual machine. It encodes real **AArch64 machine instructions** directly into a macOS **Mach-O** binary. The CPU runs your program directly on the bare metal.
+It helps to be accurate about how `iparc` produces that executable in `v0.1.0-alpha`:
+
+1. **Default LLVM backend (`--backend llvm`):** `iparc` lowers IPAR Intermediate Representation (IR) into host-triple **LLVM IR** (`.ll`), then invokes host `clang` to optimize, generate object code, and link statically with `libipar_runtime.a`. LLVM handles register allocation, target code generation, and optimization across both macOS Apple Silicon and Linux.
+2. **Experimental ARM64 backend (`--backend arm64`):** `iparc` also contains a direct Apple Silicon **AArch64** assembly emitter (`.s`) for learning and integer-only programs up to eight function arguments, assembled and linked through `clang`. Early direct binary prototypes (`MachOEmitter` and `ARM64Encoder`) are preserved under `experimental/` for reference rather than used in normal builds.
+
+Because `iparc` emits standard LLVM IR or assembly and lets `clang` drive object emission and system linking, every `.ipar` binary is a real native executable that runs directly on your CPU—without shipping an interpreter alongside it.
 
 ---
 
-### 1.3 Why Target Apple Silicon ARM64?
+## Why Apple Silicon (ARM64) Is the Primary Target
 
-Modern Apple Silicon processors (M1, M2, M3, M4) use the **ARM64 (AArch64)** architecture. ARM64 is a modern **RISC (Reduced Instruction Set Computer)** architecture characterized by:
-- Fixed 32-bit instruction lengths (every instruction is exactly 4 bytes).
-- 31 general-purpose 64-bit registers (`X0` through `X30`).
-- Extreme energy efficiency and industry-leading IPC (instructions per clock).
+Apple Silicon Macs (M-series chips) run on the **ARM64 (AArch64)** architecture, a modern **RISC** (Reduced Instruction Set Computer) design. Unlike older x86-64 processors with variable-length instructions ranging from 1 to 15 bytes and centuries of backward-compatibility rules, ARM64 uses clean, consistent conventions:
 
-By targeting ARM64 first, IPAR aligns with the state of the art in modern computing hardware.
+- Every machine instruction is fixed at 32 bits (4 bytes) wide.
+- Functions have 31 general-purpose 64-bit registers (`X0` through `X30`) following a clean calling convention (AAPCS64).
+- Memory loads and stores are explicit, keeping arithmetic instructions simple and predictable.
+
+That clean hardware design makes Apple Silicon an ideal workstation for studying assembly and native code generation firsthand. At the same time, defaulting to LLVM IR means your `.ipar` programs are not trapped on a single CPU—they compile cleanly on Linux x86_64 as well.
 
 ---
 
-### 1.4 Code Example
+## Your First Look at IPAR Code
 
-Here is a preview of what IPAR source code looks like:
+Here is a complete IPAR program that prints a greeting to the terminal:
 
 ```ipar
 fn main() {
-    print("Welcome to IPAR!\n");
+    Show("Hello, World!");
 }
 ```
 
+Even in three lines, you can already see several core rules of the language:
+
+- Line 1 declares the `main` function using the `fn` keyword. Standalone IPAR executables always start running at `fn main()`. If `main` takes no parameters and returns nothing, no `-> Type` annotation is required.
+- Line 2 calls the built-in `Show` function with the string literal `"Hello, World!"`, ending the statement with a semicolon `;`. (`Show` prints any value followed by a newline, just like `println`.)
+- Line 3 closes the function body with `}`. IPAR groups code blocks with curly braces, not indentation.
+
+If you save this file as `hello.ipar` and run it with `iparc`, here is what happens:
+
+```bash
+iparc run hello.ipar
+```
+
+Expected output:
+
+```text
+Hello, World!
+```
+
+Behind that single terminal line, `iparc` ran its entire pipeline. Using `iparc emit-ir hello.ipar`, you can actually watch how the compiler represents your program before LLVM ever touches it:
+
+```text
+l_.str.0 = string "Hello, World!"
+
+function @main() -> void {
+entry:
+    call void @println_string(l_.str.0)
+    ret void
+}
+```
+
+And with `iparc emit-llvm hello.ipar`, you see the generated LLVM IR that `clang` compiles and links against `libipar_runtime.a`:
+
+```llvm
+define i32 @main() {
+entry:
+    call void @println_string(ptr @.l_.str.0)
+    ret i32 0
+}
+```
+
+From three lines of readable code, `iparc` produces a standalone executable that enters at `main`, prints `"Hello, World!"` via the runtime library, and exits cleanly with status `0`.
+
 ---
 
-### 1.5 Common Errors & Solutions
+## What Works Today vs. What Comes Later
 
-| Pitfall | Cause | Solution |
-| :--- | :--- | :--- |
-| Expecting Python-style indentation | IPAR uses braces `{}` for code blocks, not indentation. | Always wrap function bodies and blocks inside `{ ... }`. |
-| Omitting the `main()` function | IPAR standalone executables require a `main` entry point. | Ensure your program defines `fn main() { ... }`. |
+Software engineering works best when documentation tells the truth about what is finished and what is still under construction. At `v0.1.0-alpha`, IPAR implements functions, local and global `let`/`const` bindings with type inference, `if`/`else`, `while` and half-open `for .. in` loops, `break`/`continue`, dynamic (`[T]`) and fixed (`[T; N]`) arrays, `struct` composite types, heap strings, multi-file `import` statements, `panic`/`assert`, basic file I/O, `stdlib/` helper modules, an interactive REPL (`iparc repl`), and a source formatter (`iparc fmt`) via the default LLVM backend.
 
----
-
-### Practical Exercises
-1. Write on a piece of paper the 3 major differences between an interpreted script and a native binary.
-2. Check your Mac’s architecture in the terminal by typing `uname -m`. Confirm that it returns `arm64`.
+At the same time, `--backend arm64` remains experimental and integer-only (rejecting `float` values and calls with more than eight arguments cleanly), while features such as tagged `enum`s, `match` expressions, algebraic `Result<T, E>` types, a package manager (`ipm`), and a Language Server Protocol (LSP) integration remain planned for later releases.
 
 ---
 
-### Chapter Summary
-- IPAR is a native compiled programming language created by Ayush Suresh Ipar.
-- IPAR source files end with the `.ipar` extension and are compiled using the `iparc` command-line compiler.
-- Native compilation means the compiler generates machine instructions directly for the physical CPU.
-- The initial target platform is macOS Apple Silicon (ARM64).
+## Common Beginner Mistakes
+
+Forgetting braces or semicolons is the quickest way to trip the parser when coming from Python. Every block requires `{ ... }`, and simple statements end with `;`. Leaving out `fn main()` will also prevent building a standalone executable, because IPAR requires an explicit program entry point rather than running loose top-level statements on startup. Finally, remember that `iparc` relies on host `clang` for assembling and linking—if `clang` is missing, `iparc doctor` will flag it right away.
 
 ---
 
-### Review Questions
-1. What does the file extension `.ipar` represent?
-2. What is the name of the IPAR compiler command?
-3. How does native machine code execution differ from bytecode interpretation?
-4. What computer architecture do Apple Silicon processors use?
-5. What is the required entry point function in an IPAR program?
+## Try This Yourself
+
+1. Open your terminal and run `uname -m` to confirm your processor architecture (`arm64` on Apple Silicon Macs, or `x86_64` on Intel/Linux PCs).
+2. In the IPAR repository, run `./bin/iparc emit-ir examples/hello.ipar` and compare its output with `./bin/iparc emit-llvm examples/hello.ipar`. Notice how the high-level `print("Hello, IPAR!");` call turns into a static string constant and a runtime function call in both stages.
 
 ---
 

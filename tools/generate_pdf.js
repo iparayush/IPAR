@@ -5,6 +5,7 @@ const { execSync } = require('child_process');
 console.log('--- Step 1: Converting BOOK.md to HTML with marked ---');
 const markedPath = execSync('which marked || echo ""').toString().trim();
 const bookMdPath = path.resolve(__dirname, '../BOOK.md');
+const coverImagePath = path.resolve(__dirname, '../docs/book/cover.jpg');
 const tempHtmlBodyPath = path.resolve(__dirname, '../build/book_body.html');
 const fullHtmlPath = path.resolve(__dirname, '../build/book_printable.html');
 const pdfOutputPath = path.resolve(__dirname, '../IPAR_Programming_Language_Book.pdf');
@@ -16,6 +17,7 @@ fs.mkdirSync(path.resolve(__dirname, '../build'), { recursive: true });
 execSync(`npx -y marked --gfm -i "${bookMdPath}" -o "${tempHtmlBodyPath}"`, { stdio: 'inherit' });
 
 const bodyHtml = fs.readFileSync(tempHtmlBodyPath, 'utf8');
+const coverBase64 = fs.readFileSync(coverImagePath).toString('base64');
 
 // Build publication styling
 const htmlDocument = `<!DOCTYPE html>
@@ -24,24 +26,22 @@ const htmlDocument = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <title>IPAR Programming Language: From Beginner to Native Machine Code</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&display=swap');
-
   @page {
     size: A4 portrait;
     margin: 20mm 18mm 20mm 18mm;
     @top-center {
       content: "IPAR Programming Language: From Beginner to Native Machine Code";
-      font-family: 'Inter', sans-serif;
+      font-family: system-ui, -apple-system, sans-serif;
       font-size: 8pt;
-      color: #718096;
+      color: #64748b;
       border-bottom: 1px solid #e2e8f0;
       padding-bottom: 4px;
     }
     @bottom-center {
       content: counter(page);
-      font-family: 'Inter', sans-serif;
+      font-family: system-ui, -apple-system, sans-serif;
       font-size: 9pt;
-      color: #4a5568;
+      color: #475569;
     }
   }
 
@@ -56,7 +56,7 @@ const htmlDocument = `<!DOCTYPE html>
   }
 
   body {
-    font-family: 'Merriweather', Georgia, serif;
+    font-family: Georgia, "Times New Roman", serif;
     font-size: 10.5pt;
     line-height: 1.68;
     color: #1a202c;
@@ -65,95 +65,26 @@ const htmlDocument = `<!DOCTYPE html>
     padding: 0;
   }
 
-  /* Cover Page */
+  /* Cover Page (Image Page 1) */
   .cover-page {
     page-break-after: always;
     break-after: page;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 60mm 25mm 40mm 25mm;
-    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #31104b 100%);
-    color: #ffffff;
-    box-sizing: border-box;
-  }
-
-  .cover-badge {
-    align-self: flex-start;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    padding: 6px 16px;
-    border-radius: 20px;
-    font-family: 'Inter', sans-serif;
-    font-size: 9pt;
-    font-weight: 600;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #38bdf8;
-  }
-
-  .cover-title-group {
-    margin-top: 40px;
-  }
-
-  .cover-title {
-    font-family: 'Inter', sans-serif;
-    font-size: 34pt;
-    font-weight: 800;
-    line-height: 1.15;
-    letter-spacing: -0.5px;
-    margin: 0 0 18px 0;
-    background: linear-gradient(to right, #ffffff, #cbd5e1);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .cover-subtitle {
-    font-family: 'Inter', sans-serif;
-    font-size: 15pt;
-    font-weight: 400;
-    line-height: 1.45;
-    color: #94a3b8;
+    width: 210mm;
+    height: 297mm;
     margin: 0;
-  }
-
-  .cover-divider {
-    width: 80px;
-    height: 4px;
-    background: #38bdf8;
-    margin: 30px 0;
-    border-radius: 2px;
-  }
-
-  .cover-footer {
+    padding: 0;
+    background-color: #050d20;
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    padding-top: 25px;
-    font-family: 'Inter', sans-serif;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
 
-  .cover-author-title {
-    font-size: 9pt;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #94a3b8;
-    margin-bottom: 4px;
-  }
-
-  .cover-author-name {
-    font-size: 18pt;
-    font-weight: 700;
-    color: #ffffff;
-  }
-
-  .cover-meta {
-    text-align: right;
-    font-size: 9.5pt;
-    color: #cbd5e1;
-    line-height: 1.5;
+  .cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
   }
 
   /* Content typography */
@@ -304,28 +235,7 @@ const htmlDocument = `<!DOCTYPE html>
 
 <!-- Cover Page -->
 <div class="cover-page">
-  <div class="cover-badge">Official Language Specification & Guide</div>
-  
-  <div class="cover-title-group">
-    <div class="cover-title">IPAR Programming Language</div>
-    <div class="cover-subtitle">From Beginner to Native Machine Code</div>
-    <div class="cover-divider"></div>
-    <div style="font-family: 'Inter', sans-serif; font-size: 11pt; color: #94a3b8; max-width: 500px; line-height: 1.5;">
-      Learn Programming, Build Applications, and Understand How Compilers Work on Apple Silicon (ARM64).
-    </div>
-  </div>
-
-  <div class="cover-footer">
-    <div>
-      <div class="cover-author-title">Authored by</div>
-      <div class="cover-author-name">Ayush Suresh Ipar</div>
-    </div>
-    <div class="cover-meta">
-      <strong>First Edition (2026)</strong><br>
-      Compiler Target: macOS ARM64<br>
-      Executable: <code>iparc</code>
-    </div>
-  </div>
+  <img class="cover-image" src="data:image/jpeg;base64,${coverBase64}" alt="IPAR Programming Language: From Beginner to Native Machine Code Cover">
 </div>
 
 <!-- Content Body -->
