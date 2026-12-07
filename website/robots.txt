@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://iparayush.github.io/IPAR/sitemap.xml

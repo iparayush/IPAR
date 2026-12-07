@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compiler Internals — IPAR Programming Language</title>
+  <meta name="description" content="Explore how the iparc C++20 compiler works internally: Lexer, Pratt Parser, SemanticAnalyzer, IRGenerator, LLVMIRCodeGen, ARM64CodeGen, Linker, and libipar_runtime.a.">
+  <link rel="canonical" href="https://iparayush.github.io/IPAR/internals.html">
+  <meta property="og:title" content="Compiler Internals — IPAR Programming Language">
+  <meta property="og:description" content="Inside the iparc C++20 compiler architecture from Lexer to clang linking.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://iparayush.github.io/IPAR/internals.html">
+  <meta property="og:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Compiler Internals — IPAR Programming Language">
+  <meta name="twitter:description" content="Module breakdown of iparc in compiler/src/ and runtime/src/.">
+  <meta name="twitter:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>(function(){try{var t=localStorage.getItem("ipar-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>IPAR</span>
+        <span class="badge" data-site-version>0.1.0-alpha</span>
+      </a>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="get-started.html">Get Started</a>
+        <a href="tour.html">Tour</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="book.html">Book</a>
+        <a href="internals.html" aria-current="page">Internals</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <div class="header-controls">
+        <button id="search-open" class="icon-btn" type="button">Search /</button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">C++20 Architecture</p>
+        <h1 class="hero-h1">Compiler Internals (<code>iparc</code>)</h1>
+        <p class="lead">The compiler is organized into focused C++20 passes under <code>compiler/src/</code> paired with a C static runtime under <code>runtime/src/</code>.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container table-wrap">
+        <table>
+          <thead><tr><th>Directory</th><th>Core Classes</th><th>Responsibility</th></tr></thead>
+          <tbody>
+            <tr><td><code>compiler/src/diagnostics/</code></td><td><code>DiagnosticEngine</code></td><td>Multi-file source registry, line caching, TTY/<code>NO_COLOR</code> detection, caret spans for <code>E0001</code>&ndash;<code>E2035</code> &amp; <code>W0001</code>.</td></tr>
+            <tr><td><code>compiler/src/driver/</code></td><td><code>Driver</code>, <code>Formatter</code>, <code>Process</code></td><td>CLI dispatch, multi-file <code>import</code> cycle checks (<code>E1008</code>/<code>E1009</code>), <code>iparc fmt</code>, <code>iparc repl</code>, and safe <code>execvp</code> subprocess calls.</td></tr>
+            <tr><td><code>compiler/src/lexer/</code></td><td><code>Lexer</code>, <code>Token</code></td><td><code>unsigned char</code>-safe token scanning for literals, operators, and comments.</td></tr>
+            <tr><td><code>compiler/src/ast/</code> &amp; <code>parser/</code></td><td><code>Parser</code>, AST nodes</td><td>Recursive-descent declarations + Pratt expression precedence with error recovery.</td></tr>
+            <tr><td><code>compiler/src/semantic/</code></td><td><code>SemanticAnalyzer</code></td><td>Struct/global/function resolution, local inference, bounds &amp; immutability checks, return-path exhaustiveness (<code>E2022</code>).</td></tr>
+            <tr><td><code>compiler/src/ir/</code></td><td><code>IRGenerator</code></td><td>3-address SSA-style IR with hoisted entry-block <code>Alloca</code> instructions and short-circuit <code>&amp;&amp;</code>/<code>||</code> lowering.</td></tr>
+            <tr><td><code>compiler/src/codegen/</code></td><td><code>LLVMIRCodeGen</code>, <code>ARM64CodeGen</code></td><td>Default host-triple LLVM IR backend plus experimental integer-only AAPCS64 assembly emitter.</td></tr>
+            <tr><td><code>compiler/src/object/</code> &amp; <code>linker/</code></td><td><code>AssemblerDriver</code>, <code>Linker</code></td><td>Invokes <code>clang</code> to compile IR/asm and statically links <code>runtime/libipar_runtime.a</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>Inspecting Compiler Output</h2>
+        <div class="code-box">
+          <div class="code-head"><span>$ iparc emit-ir examples/hello.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre class="code-body">; IPAR Intermediate Representation
+; Target-independent IR
+
+; String Literals
+l_.str.0 = string "Hello, IPAR!"
+
+function @main() -> void {
+entry:
+    call void @print_string(l_.str.0)
+    ret void
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
+        <a href="book.html">Book PDF</a>
+        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-label" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <label id="search-label" for="search-input" class="skip-link">Search documentation</label>
+        <input id="search-input" class="input" type="search" placeholder="Search IPAR docs, CLI, grammar, error codes...">
+        <button id="search-close" class="icon-btn" type="button">Esc</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script defer src="assets/site.js"></script>
+</body>
+</html>

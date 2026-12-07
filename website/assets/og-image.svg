@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="IPAR Programming Language v0.1.0-alpha">
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#1b222c" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="#090c10"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect x="64" y="64" width="1072" height="502" rx="12" fill="#0e1319" stroke="#28323f" stroke-width="2"/>
+  <rect x="64" y="64" width="1072" height="6" fill="#ff6b2c"/>
+
+  <rect x="108" y="114" width="166" height="34" rx="6" fill="#231612" stroke="#ff6b2c" stroke-width="1.5"/>
+  <text x="191" y="136" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="16" font-weight="700" fill="#ff9e70">v0.1.0-alpha</text>
+
+  <text x="108" y="218" font-family="ui-monospace, Menlo, monospace" font-size="68" font-weight="700" fill="#eef2f6">IPAR</text>
+  <text x="108" y="274" font-family="system-ui, -apple-system, sans-serif" font-size="28" fill="#9aa5b1">Statically typed. Native LLVM binaries.</text>
+  <text x="108" y="314" font-family="system-ui, -apple-system, sans-serif" font-size="28" fill="#9aa5b1">C++20 compiler from source to machine code.</text>
+
+  <rect x="108" y="366" width="984" height="148" rx="8" fill="#080b0f" stroke="#222b36" stroke-width="1.5"/>
+  <text x="134" y="405" font-family="ui-monospace, Menlo, monospace" font-size="20" fill="#ff824d">$ iparc run examples/math.ipar</text>
+  <text x="134" y="445" font-family="ui-monospace, Menlo, monospace" font-size="20" fill="#a7f3d0">factorial(5) = 120</text>
+  <text x="134" y="479" font-family="ui-monospace, Menlo, monospace" font-size="20" fill="#a7f3d0">fibonacci(7) = 13</text>
+
+  <text x="108" y="546" font-family="ui-monospace, Menlo, monospace" font-size="17" fill="#687687">github.com/iparayush/IPAR  •  MIT License  •  macOS &amp; Linux</text>
+</svg>

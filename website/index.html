@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPAR Programming Language — Native Compiled Language (v0.1.0-alpha)</title>
+  <meta name="description" content="IPAR is a statically typed, ahead-of-time compiled programming language written in C++20 that lowers .ipar source to native binaries via LLVM.">
+  <link rel="canonical" href="https://iparayush.github.io/IPAR/">
+  <meta property="og:title" content="IPAR Programming Language (v0.1.0-alpha)">
+  <meta property="og:description" content="Readable static syntax compiled ahead-of-time to native executables via LLVM and clang.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://iparayush.github.io/IPAR/">
+  <meta property="og:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="IPAR Programming Language (v0.1.0-alpha)">
+  <meta name="twitter:description" content="Statically typed C++20 compiler targeting LLVM IR and experimental ARM64 assembly.">
+  <meta name="twitter:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>(function(){try{var t=localStorage.getItem("ipar-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "IPAR Programming Language",
+    "codeRepository": "https://github.com/iparayush/IPAR",
+    "programmingLanguage": "C++20",
+    "license": "https://opensource.org/licenses/MIT",
+    "version": "0.1.0-alpha",
+    "operatingSystem": "macOS, Linux",
+    "description": "Statically typed, ahead-of-time compiled systems programming language targeting LLVM IR and experimental ARM64 assembly."
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>IPAR</span>
+        <span class="badge" data-site-version>0.1.0-alpha</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+        <a href="index.html" aria-current="page">Home</a>
+        <a href="get-started.html">Get Started</a>
+        <a href="tour.html">Tour</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="book.html">Book</a>
+        <a href="internals.html">Internals</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+
+      <div class="header-controls">
+        <button id="search-open" class="icon-btn" type="button" aria-label="Search documentation">Search /</button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container grid-2" style="align-items:start;">
+        <div>
+          <p class="eyebrow">C++20 Compiler &middot; Native LLVM &middot; MIT License</p>
+          <h1 class="hero-h1">A small statically typed language that compiles to native machine code.</h1>
+          <p class="lead">
+            IPAR compiles readable <code>.ipar</code> source files ahead of time through LLVM IR and host <code>clang</code> with zero VM overhead, clear Rust-style diagnostics, and a complete 30-chapter compiler book.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="get-started.html">Get started</a>
+            <a class="btn" href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+          </div>
+          <div class="notice">
+            <strong>Alpha status (<span data-site-version>0.1.0-alpha</span>):</strong> LLVM backend is the default across macOS &amp; Linux; the experimental <code>--backend arm64</code> emitter is integer-only.
+          </div>
+        </div>
+
+        <div class="code-box">
+          <div class="code-head">
+            <span>examples/math.ipar</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre class="code-body"><code class="language-ipar">fn factorial(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+fn fibonacci(n: int) -> int {
+    if n <= 0 {
+        return 0;
+    }
+    if n == 1 {
+        return 1;
+    }
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+fn main() {
+    print("factorial(5) = ");
+    println(factorial(5));
+
+    print("fibonacci(7) = ");
+    println(fibonacci(7));
+}</code></pre>
+          <div class="output-panel">
+            <div class="output-label"><span>$ iparc run examples/math.ipar (sample output)</span><span>exit 0</span></div>
+            <pre class="output-pre">factorial(5) = 120
+fibonacci(7) = 13</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="why-heading">
+      <div class="container">
+        <h2 id="why-heading">Why IPAR</h2>
+        <div class="grid-4">
+          <article class="card">
+            <h3>Readable syntax</h3>
+            <p>Clean braces, explicit <code>fn</code> signatures, half-open <code>a..b</code> ranges, structs, and deterministic formatting via <code>iparc fmt</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Static typing + inference</h3>
+            <p>Local and global type inference with strict compile-time checks (<code>E0001</code>&ndash;<code>E2035</code>) and exhaustive return validation.</p>
+          </article>
+          <article class="card">
+            <h3>Native code via LLVM</h3>
+            <p>Lowers target-independent IPAR IR to LLVM IR and links <code>libipar_runtime.a</code> with host <code>clang -O0..-O3</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Full compiler book</h3>
+            <p>Ships with a 30-chapter book walking step-by-step from lexer and AST to SSA IR, assembly, linking, and machine code.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="install-heading">
+      <div class="container">
+        <h2 id="install-heading">Install IPAR</h2>
+        <div class="code-box">
+          <div class="tabs" role="tablist" aria-label="Installation methods">
+            <button class="tab-btn" role="tab" aria-selected="true" data-install-tab="homebrew">macOS (Homebrew)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="linux">Linux</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="npm">npm (npx)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-install-tab="source">From source</button>
+          </div>
+          <div class="code-head">
+            <span>Install command</span>
+            <button type="button" class="copy-btn" data-copy-target="install-cmd">Copy</button>
+          </div>
+          <pre id="install-cmd" class="code-body"># Draft formula in packaging/homebrew/ipar.rb (or build from source):
+brew install --build-from-source ./packaging/homebrew/ipar.rb</pre>
+        </div>
+        <p class="notice" style="margin-top:1rem;">
+          <strong>Host requirement:</strong> <code>iparc</code> requires <code>clang</code> to assemble and link native binaries (macOS: <code>xcode-select --install</code>, Ubuntu/Debian: <code>sudo apt install clang</code>). Run <code>iparc doctor</code> to check your toolchain.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="pipeline-heading">
+      <div class="container grid-2" style="align-items:center;">
+        <div>
+          <h2 id="pipeline-heading">See how it works</h2>
+          <p class="lead">
+            Every compilation runs through a clean, inspectable pipeline implemented in C++20. Use <code>iparc emit-ir</code>, <code>emit-llvm</code>, or <code>emit-asm</code> to inspect any stage.
+          </p>
+          <a class="btn" href="internals.html">Read Compiler Internals</a>
+        </div>
+        <div>
+          <svg class="pipeline-svg" viewBox="0 0 760 170" role="img" aria-label="IPAR compilation pipeline: source to lexer to parser to semantic to IR to LLVM to native binary">
+            <defs>
+              <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L7,3 z" fill="#ff6b2c"/>
+              </marker>
+            </defs>
+            <g font-family="ui-monospace, Menlo, monospace" font-size="13" text-anchor="middle">
+              <rect x="10" y="55" width="90" height="52" rx="5" fill="#141a22" stroke="#374556"/>
+              <text x="55" y="85" fill="#eef2f6">Source</text>
+              <line x1="100" y1="81" x2="118" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="122" y="55" width="82" height="52" rx="5" fill="#141a22" stroke="#374556"/>
+              <text x="163" y="85" fill="#eef2f6">Lexer</text>
+              <line x1="204" y1="81" x2="222" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="226" y="55" width="84" height="52" rx="5" fill="#141a22" stroke="#374556"/>
+              <text x="268" y="85" fill="#eef2f6">Parser</text>
+              <line x1="310" y1="81" x2="328" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="332" y="55" width="94" height="52" rx="5" fill="#141a22" stroke="#374556"/>
+              <text x="379" y="85" fill="#eef2f6">Semantic</text>
+              <line x1="426" y1="81" x2="444" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="448" y="55" width="76" height="52" rx="5" fill="#141a22" stroke="#ff6b2c"/>
+              <text x="486" y="85" fill="#ff8e5e">IPAR IR</text>
+              <line x1="524" y1="81" x2="542" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="546" y="55" width="84" height="52" rx="5" fill="#141a22" stroke="#374556"/>
+              <text x="588" y="85" fill="#67e8f9">LLVM</text>
+              <line x1="630" y1="81" x2="648" y2="81" stroke="#ff6b2c" stroke-width="2" marker-end="url(#arrow)"/>
+
+              <rect x="652" y="55" width="98" height="52" rx="5" fill="#1d2b24" stroke="#34d399"/>
+              <text x="701" y="85" fill="#86efac">Native Bin</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="try-heading">
+      <div class="container">
+        <h2 id="try-heading">Try it (sample output)</h2>
+        <p class="lead">
+          IPAR compiles natively to machine code on your host, so this browser page shows verified pre-recorded outputs from <code>iparc run</code>. <a href="get-started.html" style="color:var(--accent-text);text-decoration:underline;">Install IPAR locally</a> to compile and run your own programs.
+        </p>
+
+        <div class="code-box">
+          <div class="code-head">
+            <label for="try-select" id="try-filename">examples/math.ipar (sample output)</label>
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+              <select id="try-select" class="input" style="width:auto;padding:0.25rem 0.5rem;" aria-label="Choose verified sample program"></select>
+              <button type="button" class="copy-btn" data-copy-target="try-code">Copy</button>
+            </div>
+          </div>
+          <pre id="try-code" class="code-body"></pre>
+          <div class="output-panel">
+            <div class="output-label"><span>Sample output (verified via ./bin/iparc run)</span><span>native exit 0</span></div>
+            <pre id="try-output" class="output-pre"></pre>
+          </div>
+        </div>
+
+        <!-- Future WebAssembly / Sandbox Playground Slot -->
+        <div class="playground-slot" aria-label="Future interactive playground placeholder">
+          [Placeholder: Future browser-based WebAssembly / remote sandbox playground slot — see <a href="roadmap.html" style="color:var(--accent-text);text-decoration:underline;">Roadmap</a>]
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="roadmap-strip">
+      <div class="container">
+        <h2 id="roadmap-strip">Status &amp; Roadmap</h2>
+        <div class="grid-3">
+          <article class="card">
+            <h3>v0.1.0-alpha (Current)</h3>
+            <p>Functions, globals, inference, loops, arrays <code>[T]</code> / <code>[T; N]</code>, structs, strings, imports, <code>stdlib/</code>, <code>fmt</code>, <code>repl</code>, LLVM default + integer-only ARM64.</p>
+          </article>
+          <article class="card">
+            <h3>v0.2 (Planned)</h3>
+            <p>Tagged <code>enum</code> + <code>match</code>, algebraic <code>Result&lt;T, E&gt;</code> error handling, and float/struct parity on the ARM64 backend.</p>
+          </article>
+          <article class="card">
+            <h3>v0.3 (Planned)</h3>
+            <p><code>ipm</code> package manager (<code>ipar.toml</code>), Language Server Protocol (LSP) diagnostics, and source-level debug info improvements.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
+        <a href="book.html">Book PDF</a>
+        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-label" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <label id="search-label" for="search-input" class="skip-link">Search documentation</label>
+        <input id="search-input" class="input" type="search" placeholder="Search IPAR docs, CLI, grammar, error codes...">
+        <button id="search-close" class="icon-btn" type="button">Esc</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script defer src="assets/site.js"></script>
+</body>
+</html>

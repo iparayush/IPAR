@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Language Tour — IPAR Programming Language</title>
+  <meta name="description" content="Guided walkthrough of IPAR variables, functions, control flow, recursion, strings, arrays, structs, imports, and primitive types using verified examples.">
+  <link rel="canonical" href="https://iparayush.github.io/IPAR/tour.html">
+  <meta property="og:title" content="Language Tour — IPAR Programming Language">
+  <meta property="og:description" content="Learn IPAR syntax step-by-step with real verified programs from examples/.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://iparayush.github.io/IPAR/tour.html">
+  <meta property="og:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Language Tour — IPAR Programming Language">
+  <meta name="twitter:description" content="Variables, functions, loops, recursion, strings, arrays, and structs in IPAR.">
+  <meta name="twitter:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>(function(){try{var t=localStorage.getItem("ipar-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>IPAR</span>
+        <span class="badge" data-site-version>0.1.0-alpha</span>
+      </a>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="get-started.html">Get Started</a>
+        <a href="tour.html" aria-current="page">Tour</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="book.html">Book</a>
+        <a href="internals.html">Internals</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <div class="header-controls">
+        <button id="search-open" class="icon-btn" type="button">Search /</button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Guided Tour</p>
+        <h1 class="hero-h1">A Tour of IPAR</h1>
+        <p class="lead">Every code block below comes verbatim from <code>examples/</code> and is verified with <code>./bin/iparc run</code>.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div>
+          <h2>1. Types &amp; Variables</h2>
+          <p class="lead">IPAR supports <code>int</code> (64-bit), <code>float</code> (64-bit IEEE-754), <code>bool</code>, <code>char</code>, <code>string</code>, <code>void</code>, arrays, and structs. Use <code>let</code> for mutable bindings and <code>const</code> for immutable values.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/compound_ops.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">fn main() {
+    let x = 10;
+    x += 5;
+    x -= 3;
+    x *= 4;
+    x /= 6;
+    x %= 5;
+    println("After compound ops: " + to_string(x));
+
+    let y = x++;
+    let z = ++x;
+    println("x=" + to_string(x) + ", y(post)=" + to_string(y) + ", z(pre)=" + to_string(z));
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/compound_ops.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">After compound ops: 3
+x=5, y(post)=3, z(pre)=5</pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>2. Functions &amp; Recursion</h2>
+          <p class="lead">Functions declare typed parameters and an optional <code>-&gt; ReturnType</code>. Every control-flow path in non-void functions must return a value (<code>E2022</code>).</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/math.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">fn factorial(n: int) -> int {
+    if n <= 1 {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+fn fibonacci(n: int) -> int {
+    if n <= 0 {
+        return 0;
+    }
+    if n == 1 {
+        return 1;
+    }
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+fn main() {
+    print("factorial(5) = ");
+    println(factorial(5));
+
+    print("fibonacci(7) = ");
+    println(fibonacci(7));
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/math.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">factorial(5) = 120
+fibonacci(7) = 13</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div>
+          <h2>3. Conditionals (<code>if</code> / <code>else</code>)</h2>
+          <p class="lead">Conditions require boolean expressions (<code>E2017</code>), and <code>&amp;&amp;</code> / <code>||</code> short-circuit cleanly at runtime.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/condition.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">fn main() {
+    let x: int = 10;
+
+    if x > 5 {
+        print("Greater");
+    } else {
+        print("Smaller");
+    }
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/condition.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">Greater</pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>4. Loops &amp; Ranges (<code>while</code>, <code>for .. in</code>)</h2>
+          <p class="lead"><code>for i in start..end</code> iterates over half-open integer intervals, with <code>break</code> and <code>continue</code> supported.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/loop.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">fn main() {
+    let count = 0;
+    while count < 5 {
+        count = count + 1;
+    }
+    print("While count: ");
+    println(count);
+
+    print("For loop: ");
+    for i in 0..5 {
+        print(i);
+        print(" ");
+    }
+    println();
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/loop.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">While count: 5
+For loop: 0 1 2 3 4 </pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div>
+          <h2>5. Heap Strings &amp; Stdlib</h2>
+          <p class="lead">Strings support concatenation (<code>+</code>), comparisons (<code>==</code>, <code>&lt;</code>), indexing, slicing via <code>substring</code>, and helpers in <code>stdlib/string.ipar</code>.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/string_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">import "stdlib/string.ipar";
+
+fn main() {
+    let greeting = "Hello, " + "IPAR!";
+    println("Text: " + greeting);
+    println("Length: " + to_string(len(greeting)));
+    println("First char: " + to_string(greeting[0]));
+    println("Slice: " + substring(greeting, 7, 4));
+    println("Starts with Hello? " + to_string(starts_with(greeting, "Hello")));
+    println("Contains IPAR? " + to_string(contains(greeting, "IPAR")));
+
+    let num = parse_int("42");
+    let label = "Answer=" + to_string(num * 2);
+    println(label);
+    println("Compare 'apple' < 'banana': " + to_string("apple" < "banana"));
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/string_demo.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">Text: Hello, IPAR!
+Length: 12
+First char: H
+Slice: IPAR
+Starts with Hello? true
+Contains IPAR? true
+Answer=84
+Compare 'apple' &lt; 'banana': true</pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>6. Arrays &amp; Structs</h2>
+          <p class="lead">Use dynamic <code>[T]</code> or fixed <code>[T; N]</code> bounds-checked arrays and composite <code>struct</code> types.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/struct_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">struct Point {
+    x: int,
+    y: int,
+}
+
+struct Rect {
+    origin: Point,
+    width: int,
+    height: int,
+}
+
+fn area(r: Rect) -> int {
+    return r.width * r.height;
+}
+
+fn translate(p: Point, dx: int, dy: int) {
+    p.x = p.x + dx;
+    p.y = p.y + dy;
+}
+
+fn main() {
+    let r = Rect {
+        origin: Point { x: 2, y: 3 },
+        width: 10,
+        height: 4,
+    };
+    println("Area: " + to_string(area(r)));
+    translate(r.origin, 5, -1);
+    println("Moved origin: " + to_string(r.origin.x) + ", " + to_string(r.origin.y));
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/struct_demo.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">Area: 40
+Moved origin: 7, 2</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
+        <a href="book.html">Book PDF</a>
+        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-label" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <label id="search-label" for="search-input" class="skip-link">Search documentation</label>
+        <input id="search-input" class="input" type="search" placeholder="Search IPAR docs, CLI, grammar, error codes...">
+        <button id="search-close" class="icon-btn" type="button">Esc</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script defer src="assets/site.js"></script>
+</body>
+</html>

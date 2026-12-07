@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 Page Not Found — IPAR Programming Language</title>
+  <meta name="description" content="Page not found on the IPAR Programming Language documentation site.">
+  <link rel="canonical" href="https://iparayush.github.io/IPAR/404.html">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>(function(){try{var t=localStorage.getItem("ipar-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>IPAR</span>
+        <span class="badge" data-site-version>0.1.0-alpha</span>
+      </a>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="get-started.html">Get Started</a>
+        <a href="tour.html">Tour</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="book.html">Book</a>
+        <a href="internals.html">Internals</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <div class="header-controls">
+        <button id="search-open" class="icon-btn" type="button">Search /</button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">HTTP 404</p>
+        <h1 class="hero-h1">Route not found</h1>
+        <div class="code-box" style="margin-bottom:1.25rem;">
+          <div class="code-head"><span>iparc router diagnostic</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre class="code-body">error[E0404]: Requested documentation route does not exist
+  --&gt; website:1:1
+   |
+ 1 | import "unknown-page";
+   | ^^^^^^^^^^^^^^^^^^^^^^^</pre>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="index.html">Back to Home</a>
+          <a class="btn" href="get-started.html">Get Started</a>
+          <a class="btn" href="examples.html">Browse Examples</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
+        <a href="book.html">Book PDF</a>
+        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-label" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <label id="search-label" for="search-input" class="skip-link">Search documentation</label>
+        <input id="search-input" class="input" type="search" placeholder="Search IPAR docs, CLI, grammar, error codes...">
+        <button id="search-close" class="icon-btn" type="button">Esc</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script defer src="assets/site.js"></script>
+</body>
+</html>

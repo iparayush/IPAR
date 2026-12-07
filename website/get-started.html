@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Get Started — IPAR Programming Language</title>
+  <meta name="description" content="Install IPAR, run Hello World, compare iparc build vs iparc run, and inspect the complete iparc CLI reference.">
+  <link rel="canonical" href="https://iparayush.github.io/IPAR/get-started.html">
+  <meta property="og:title" content="Get Started — IPAR Programming Language">
+  <meta property="og:description" content="Install IPAR via npm, Linux tarball, Homebrew draft formula, or C++20 source build.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://iparayush.github.io/IPAR/get-started.html">
+  <meta property="og:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Get Started — IPAR Programming Language">
+  <meta name="twitter:description" content="Install IPAR and compile your first native binary with iparc.">
+  <meta name="twitter:image" content="https://iparayush.github.io/IPAR/assets/og-image.png">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <script>(function(){try{var t=localStorage.getItem("ipar-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light");}}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">&gt;_</span>
+        <span>IPAR</span>
+        <span class="badge" data-site-version>0.1.0-alpha</span>
+      </a>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="get-started.html" aria-current="page">Get Started</a>
+        <a href="tour.html">Tour</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="book.html">Book</a>
+        <a href="internals.html">Internals</a>
+        <a href="roadmap.html">Roadmap</a>
+      </nav>
+      <div class="header-controls">
+        <button id="search-open" class="icon-btn" type="button">Search /</button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">Theme: Dark</button>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Quickstart &amp; CLI</p>
+        <h1 class="hero-h1">Get started with IPAR</h1>
+        <p class="lead">Install <code>iparc</code> on macOS or Linux, verify host <code>clang</code>, and run your first native executable in under two minutes.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div class="card">
+          <h2>1. Prerequisites</h2>
+          <p>IPAR invokes <code>clang</code> to assemble LLVM IR/assembly and link <code>libipar_runtime.a</code>.</p>
+          <div class="code-box" style="margin-top:0.85rem;">
+            <div class="code-head"><span>macOS &amp; Ubuntu</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"># macOS
+xcode-select --install
+
+# Ubuntu / Debian
+sudo apt-get install -y clang make cmake python3</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Install via npm or source</h2>
+          <p>Use <code>npx ipar-lang</code> to download the prebuilt tarball for <code>v0.1.0-alpha</code>, or compile from source with <code>make</code>.</p>
+          <div class="code-box" style="margin-top:0.85rem;">
+            <div class="code-head"><span>npm / source</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body">npm install -g ipar-lang
+iparc doctor
+iparc --version</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container grid-2">
+        <div>
+          <h2>3. Hello World (examples/hello.ipar)</h2>
+          <p class="lead">Create <code>hello.ipar</code> or use the example shipped in the repository.</p>
+          <div class="code-box">
+            <div class="code-head"><span>examples/hello.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body"><code class="language-ipar">fn main() {
+    print("Hello, IPAR!");
+}</code></pre>
+            <div class="output-panel">
+              <div class="output-label"><span>$ iparc run examples/hello.ipar</span><span>exit 0</span></div>
+              <pre class="output-pre">Hello, IPAR!</pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>4. <code>build</code> vs <code>run</code></h2>
+          <p class="lead"><code>iparc run</code> compiles to a temporary binary, executes it, and removes the temporary artifact. <code>iparc build</code> outputs a standalone executable you can distribute.</p>
+          <div class="code-box">
+            <div class="code-head"><span>Compile &amp; execute</span><button type="button" class="copy-btn">Copy</button></div>
+            <pre class="code-body">iparc build examples/hello.ipar -O2 -o hello
+./hello
+# Hello, IPAR!</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <h2>CLI Command Table</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Command</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>iparc build &lt;file.ipar&gt; [-o out]</code></td><td>Compile and link a standalone native executable</td></tr>
+              <tr><td><code>iparc run &lt;file.ipar&gt;</code></td><td>Compile to a temporary executable and run immediately</td></tr>
+              <tr><td><code>iparc check &lt;file.ipar&gt;</code></td><td>Lex, parse, and type-check without emitting binaries</td></tr>
+              <tr><td><code>iparc emit-ir &lt;file.ipar&gt;</code></td><td>Print target-independent IPAR Intermediate Representation</td></tr>
+              <tr><td><code>iparc emit-llvm &lt;file.ipar&gt;</code></td><td>Print host-triple LLVM IR (<code>.ll</code>)</td></tr>
+              <tr><td><code>iparc emit-asm &lt;file.ipar&gt;</code></td><td>Print experimental ARM64 assembly (<code>.s</code>, integer-only)</td></tr>
+              <tr><td><code>iparc emit-obj &lt;file.ipar&gt;</code></td><td>Emit a relocatable object file (<code>.o</code>)</td></tr>
+              <tr><td><code>iparc fmt [-w] [-o out] &lt;file&gt;</code></td><td>Format IPAR source code</td></tr>
+              <tr><td><code>iparc repl</code></td><td>Launch the interactive IPAR REPL</td></tr>
+              <tr><td><code>iparc doctor</code></td><td>Check host <code>clang</code>, <code>clang++</code>, and runtime library paths</td></tr>
+              <tr><td><code>iparc --version</code> / <code>help</code></td><td>Print version (<code>0.1.0-alpha</code>) or CLI flags</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
+        <a href="book.html">Book PDF</a>
+        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="search-label" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <label id="search-label" for="search-input" class="skip-link">Search documentation</label>
+        <input id="search-input" class="input" type="search" placeholder="Search IPAR docs, CLI, grammar, error codes...">
+        <button id="search-close" class="icon-btn" type="button">Esc</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <script defer src="assets/site.js"></script>
+</body>
+</html>

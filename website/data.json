@@ -1,0 +1,171 @@
+{
+  "name": "IPAR",
+  "version": "0.1.0-alpha",
+  "releaseTag": "v0.1.0-alpha",
+  "license": "MIT",
+  "repoUrl": "https://github.com/iparayush/IPAR",
+  "siteUrl": "https://iparayush.github.io/IPAR",
+  "npmPackage": "ipar-lang",
+  "tarballs": {
+    "macosArm64": "https://github.com/iparayush/IPAR/releases/download/v0.1.0-alpha/ipar-0.1.0-alpha-macos-arm64.tar.gz",
+    "linuxX64": "https://github.com/iparayush/IPAR/releases/download/v0.1.0-alpha/ipar-0.1.0-alpha-linux-x64.tar.gz"
+  },
+  "installCommands": {
+    "homebrew": "# Draft formula in packaging/homebrew/ipar.rb (or build from source):\nbrew install --build-from-source ./packaging/homebrew/ipar.rb",
+    "linux": "curl -fsSL https://github.com/iparayush/IPAR/releases/download/v0.1.0-alpha/ipar-0.1.0-alpha-linux-x64.tar.gz -o ipar.tar.gz\ntar -xzf ipar.tar.gz && ./ipar-0.1.0-alpha-linux-x64/bin/iparc --version",
+    "npm": "npx ipar-lang run examples/hello.ipar\n# or install globally:\nnpm install -g ipar-lang && iparc --version",
+    "source": "git clone https://github.com/iparayush/IPAR.git\ncd IPAR && make && make install"
+  },
+  "examples": [
+    {
+      "id": "math",
+      "file": "examples/math.ipar",
+      "title": "Factorial & Fibonacci",
+      "category": "Recursion & Functions",
+      "code": "fn factorial(n: int) -> int {\n    if n <= 1 {\n        return 1;\n    }\n    return n * factorial(n - 1);\n}\n\nfn fibonacci(n: int) -> int {\n    if n <= 0 {\n        return 0;\n    }\n    if n == 1 {\n        return 1;\n    }\n    return fibonacci(n - 1) + fibonacci(n - 2);\n}\n\nfn main() {\n    print(\"factorial(5) = \");\n    println(factorial(5));\n\n    print(\"fibonacci(7) = \");\n    println(fibonacci(7));\n}",
+      "output": "factorial(5) = 120\nfibonacci(7) = 13"
+    },
+    {
+      "id": "hello",
+      "file": "examples/hello.ipar",
+      "title": "Hello World",
+      "category": "Basics",
+      "code": "fn main() {\n    print(\"Hello, IPAR!\");\n}",
+      "output": "Hello, IPAR!"
+    },
+    {
+      "id": "add",
+      "file": "examples/add.ipar",
+      "title": "Function Return & Addition",
+      "category": "Basics",
+      "code": "fn add(a: int, b: int) -> int {\n    return a + b;\n}\n\nfn main() {\n    let result = add(10, 20);\n    print(result);\n}",
+      "output": "30"
+    },
+    {
+      "id": "condition",
+      "file": "examples/condition.ipar",
+      "title": "Conditional Branching",
+      "category": "Control Flow",
+      "code": "fn main() {\n    let x: int = 10;\n\n    if x > 5 {\n        print(\"Greater\");\n    } else {\n        print(\"Smaller\");\n    }\n}",
+      "output": "Greater"
+    },
+    {
+      "id": "loop",
+      "file": "examples/loop.ipar",
+      "title": "While & For Range Loops",
+      "category": "Control Flow",
+      "code": "fn main() {\n    let count = 0;\n    while count < 5 {\n        count = count + 1;\n    }\n    print(\"While count: \");\n    println(count);\n\n    print(\"For loop: \");\n    for i in 0..5 {\n        print(i);\n        print(\" \");\n    }\n    println();\n}",
+      "output": "While count: 5\nFor loop: 0 1 2 3 4 "
+    },
+    {
+      "id": "fizzbuzz",
+      "file": "examples/fizzbuzz.ipar",
+      "title": "FizzBuzz",
+      "category": "Control Flow",
+      "code": "fn main() {\n    for i in 1..21 {\n        if i % 15 == 0 {\n            println(\"FizzBuzz\");\n        } else if i % 3 == 0 {\n            println(\"Fizz\");\n        } else if i % 5 == 0 {\n            println(\"Buzz\");\n        } else {\n            println(i);\n        }\n    }\n}",
+      "output": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n17\nFizz\n19\nBuzz"
+    },
+    {
+      "id": "break_continue",
+      "file": "examples/break_continue.ipar",
+      "title": "Break & Continue",
+      "category": "Control Flow",
+      "code": "fn main() {\n    let sum = 0;\n    for i in 1..20 {\n        if i % 2 == 0 {\n            continue;\n        }\n        if i > 11 {\n            break;\n        }\n        sum += i;\n    }\n    println(\"Sum of odd integers 1..11: \" + to_string(sum));\n}",
+      "output": "Sum of odd integers 1..11: 36"
+    },
+    {
+      "id": "compound_ops",
+      "file": "examples/compound_ops.ipar",
+      "title": "Compound & Update Operators",
+      "category": "Operators",
+      "code": "fn main() {\n    let x = 10;\n    x += 5;\n    x -= 3;\n    x *= 4;\n    x /= 6;\n    x %= 5;\n    println(\"After compound ops: \" + to_string(x));\n\n    let y = x++;\n    let z = ++x;\n    println(\"x=\" + to_string(x) + \", y(post)=\" + to_string(y) + \", z(pre)=\" + to_string(z));\n}",
+      "output": "After compound ops: 3\nx=5, y(post)=3, z(pre)=5"
+    },
+    {
+      "id": "primes",
+      "file": "examples/primes.ipar",
+      "title": "Prime Sieve (2..50)",
+      "category": "Algorithms",
+      "code": "fn is_prime(n: int) -> bool {\n    if n < 2 {\n        return false;\n    }\n    if n == 2 {\n        return true;\n    }\n    if n % 2 == 0 {\n        return false;\n    }\n\n    let d = 3;\n    while d * d <= n {\n        if n % d == 0 {\n            return false;\n        }\n        d += 2;\n    }\n    return true;\n}\n\nfn main() {\n    println(\"Primes up to 50:\");\n    let count = 0;\n    for n in 2..51 {\n        if !is_prime(n) {\n            continue;\n        }\n        print(n);\n        print(\" \");\n        count++;\n    }\n    println();\n    println(\"Total primes: \" + to_string(count));\n}",
+      "output": "Primes up to 50:\n2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 \nTotal primes: 15"
+    },
+    {
+      "id": "array_demo",
+      "file": "examples/array_demo.ipar",
+      "title": "Dynamic & Fixed Arrays",
+      "category": "Data Structures",
+      "code": "fn main() {\n    // Dynamic array\n    let fib: [int] = [1, 1];\n    for i in 2..8 {\n        push(fib, fib[i - 1] + fib[i - 2]);\n    }\n    println(\"Dynamic fib count: \" + to_string(len(fib)) + \", last: \" + to_string(fib[len(fib) - 1]));\n\n    // Fixed-size array\n    let fixed: [int; 4] = [10, 20, 30, 40];\n    fixed[2] = 99;\n    let sum = 0;\n    for i in 0..len(fixed) {\n        sum += fixed[i];\n    }\n    println(\"Fixed array sum: \" + to_string(sum));\n}",
+      "output": "Dynamic fib count: 8, last: 21\nFixed array sum: 169"
+    },
+    {
+      "id": "sorting",
+      "file": "examples/sorting.ipar",
+      "title": "Bubble Sort on [int]",
+      "category": "Algorithms",
+      "code": "fn bubble_sort(nums: [int]) {\n    let n = len(nums);\n    for i in 0..n {\n        let swapped = false;\n        for j in 0..(n - i - 1) {\n            if nums[j] > nums[j + 1] {\n                let tmp = nums[j];\n                nums[j] = nums[j + 1];\n                nums[j + 1] = tmp;\n                swapped = true;\n            }\n        }\n        if !swapped {\n            break;\n        }\n    }\n}\n\nfn print_arr(label: string, nums: [int]) {\n    print(label + \" [\");\n    for i in 0..len(nums) {\n        if i > 0 {\n            print(\", \");\n        }\n        print(nums[i]);\n    }\n    println(\"]\");\n}\n\nfn main() {\n    let data: [int] = [42, 7, 19, 3, 25, 11, 1];\n    print_arr(\"Before:\", data);\n    bubble_sort(data);\n    print_arr(\"After: \", data);\n}",
+      "output": "Before: [42, 7, 19, 3, 25, 11, 1]\nAfter:  [1, 3, 7, 11, 19, 25, 42]"
+    },
+    {
+      "id": "struct_demo",
+      "file": "examples/struct_demo.ipar",
+      "title": "Structs & Field Mutation",
+      "category": "Data Structures",
+      "code": "struct Point {\n    x: int,\n    y: int,\n}\n\nstruct Rect {\n    origin: Point,\n    width: int,\n    height: int,\n}\n\nfn area(r: Rect) -> int {\n    return r.width * r.height;\n}\n\nfn translate(p: Point, dx: int, dy: int) {\n    p.x = p.x + dx;\n    p.y = p.y + dy;\n}\n\nfn main() {\n    let r = Rect {\n        origin: Point { x: 2, y: 3 },\n        width: 10,\n        height: 4,\n    };\n    println(\"Area: \" + to_string(area(r)));\n    translate(r.origin, 5, -1);\n    println(\"Moved origin: \" + to_string(r.origin.x) + \", \" + to_string(r.origin.y));\n}",
+      "output": "Area: 40\nMoved origin: 7, 2"
+    },
+    {
+      "id": "string_demo",
+      "file": "examples/string_demo.ipar",
+      "title": "String Methods & Parsing",
+      "category": "Strings & Stdlib",
+      "code": "import \"stdlib/string.ipar\";\n\nfn main() {\n    let greeting = \"Hello, \" + \"IPAR!\";\n    println(\"Text: \" + greeting);\n    println(\"Length: \" + to_string(len(greeting)));\n    println(\"First char: \" + to_string(greeting[0]));\n    println(\"Slice: \" + substring(greeting, 7, 4));\n    println(\"Starts with Hello? \" + to_string(starts_with(greeting, \"Hello\")));\n    println(\"Contains IPAR? \" + to_string(contains(greeting, \"IPAR\")));\n\n    let num = parse_int(\"42\");\n    let label = \"Answer=\" + to_string(num * 2);\n    println(label);\n    println(\"Compare 'apple' < 'banana': \" + to_string(\"apple\" < \"banana\"));\n}",
+      "output": "Text: Hello, IPAR!\nLength: 12\nFirst char: H\nSlice: IPAR\nStarts with Hello? true\nContains IPAR? true\nAnswer=84\nCompare 'apple' < 'banana': true"
+    },
+    {
+      "id": "imports_demo",
+      "file": "examples/imports_demo.ipar",
+      "title": "Multi-File Imports & Math",
+      "category": "Modules & Stdlib",
+      "code": "import \"stdlib/math.ipar\";\nimport \"helpers/banner.ipar\";\n\nfn main() {\n    print_banner(\"Imports & Stdlib Demo\");\n    println(\"abs(-42) = \" + to_string(abs(-42)));\n    println(\"max(18, 99) = \" + to_string(max(18, 99)));\n    println(\"pow(2, 10) = \" + to_string(pow(2, 10)));\n    println(\"sqrt(81.0) = \" + to_string(sqrt(81.0)));\n}",
+      "output": "=== Imports & Stdlib Demo ===\nabs(-42) = 42\nmax(18, 99) = 99\npow(2, 10) = 1024\nsqrt(81.0) = 9"
+    },
+    {
+      "id": "banner",
+      "file": "examples/helpers/banner.ipar",
+      "title": "Helper Module (banner.ipar)",
+      "category": "Modules & Stdlib",
+      "isHelper": true,
+      "code": "fn print_banner(title: string) {\n    println(\"=== \" + title + \" ===\");\n}",
+      "output": "(Imported module; called by examples/imports_demo.ipar)"
+    },
+    {
+      "id": "file_io",
+      "file": "examples/file_io.ipar",
+      "title": "File Read & Write",
+      "category": "Strings & Stdlib",
+      "code": "import \"stdlib/io.ipar\";\n\nfn main() {\n    let path = \"/tmp/ipar_example_io.txt\";\n    let ok = write_text(path, \"IPAR v0.1.0-alpha File I/O\\nLine 2\\n\");\n    assert(ok, \"write_text should succeed\");\n    assert(exists(path), \"file should exist after write\");\n\n    let content = read_text(path);\n    println(\"Read back file length: \" + to_string(len(content)));\n    print(content);\n}",
+      "output": "Read back file length: 34\nIPAR v0.1.0-alpha File I/O\nLine 2"
+    },
+    {
+      "id": "panic_assert",
+      "file": "examples/panic_assert.ipar",
+      "title": "Assertions & Panic",
+      "category": "Safety & Runtime",
+      "code": "import \"stdlib/array.ipar\";\n\nfn safe_ratio(num: int, den: int) -> int {\n    assert(den != 0, \"denominator must be non-zero\");\n    if num < 0 {\n        panic(\"negative numerator not allowed\", 2);\n    }\n    return num / den;\n}\n\nfn main() {\n    let values: [int] = [4, 8, 12, 16];\n    let total = sum_ints(values);\n    let q = safe_ratio(total, len(values));\n    assert(q == 10, \"expected mean == 10\");\n    println(\"Mean passed assertions: \" + to_string(q));\n}",
+      "output": "Mean passed assertions: 10"
+    }
+  ],
+  "searchIndex": [
+    { "title": "Home — IPAR Programming Language", "url": "index.html", "section": "Overview", "text": "Statically typed C++20 compiler targeting LLVM IR and experimental ARM64 native binaries, why IPAR, install tabs, pipeline diagram, sample output playground." },
+    { "title": "Get Started — Install & CLI", "url": "get-started.html", "section": "Installation", "text": "Install iparc via npm npx ipar-lang, macOS Homebrew, Linux tarball, or source make make install. Requires clang. Build vs run, check, emit-ir, emit-llvm, emit-asm, emit-obj, fmt, repl, doctor." },
+    { "title": "Language Tour", "url": "tour.html", "section": "Guide", "text": "Variables let const, top-level globals, functions recursion, if else, while, for ranges 0..10, break continue, strings concatenation, arrays [T] [T; N], structs, imports, primitive types." },
+    { "title": "Language Reference & Grammar", "url": "reference.html", "section": "Spec", "text": "Reserved keywords, operators precedence, int float bool string char void, full EBNF grammar, builtins print println Show input ipar_exit panic assert len push substring to_string parse_int read_file write_file, error codes E0001-E2035 W0001." },
+    { "title": "Examples Gallery", "url": "examples.html", "section": "Code", "text": "All 16 runnable IPAR examples plus helper module: hello, add, condition, loop, math, fizzbuzz, primes, sorting, array_demo, struct_demo, string_demo, imports_demo, file_io, panic_assert, break_continue, compound_ops." },
+    { "title": "The IPAR Book (30 Chapters)", "url": "book.html", "section": "Book", "text": "IPAR Programming Language: From Beginner to Native Machine Code. PDF download, Part I language chapters 1-17, Part II compiler internals lexer parser IR ARM64 Mach-O linker chapters 18-30." },
+    { "title": "Compiler Internals", "url": "internals.html", "section": "Architecture", "text": "C++20 compiler pipeline: Lexer, Parser, AST, SemanticAnalyzer, IRGenerator hoisted allocas, LLVMIRCodeGen, ARM64CodeGen integer-only AAPCS64, AssemblerDriver, Linker execvp, libipar_runtime.a." },
+    { "title": "Roadmap & Contributing", "url": "roadmap.html", "section": "Community", "text": "v0.1.0-alpha shipped, v0.2 enums Result match ARM64 floats, v0.3 ipm package manager LSP debugger, good first issues, make test, run_tests.py, contributing." },
+    { "title": "E0001–E0009, W0001 Lexer Errors", "url": "reference.html#errors", "section": "Diagnostics", "text": "Unterminated block comment E0001, number out of range E0002, unterminated string E0003, unknown escape W0001." },
+    { "title": "E1001–E1009 Parser & Import Errors", "url": "reference.html#errors", "section": "Diagnostics", "text": "Unexpected token E1001, expected type E1002, circular import E1008, imported file not found E1009." },
+    { "title": "E0012, E2001–E2035 Semantic Errors", "url": "reference.html#errors", "section": "Diagnostics", "text": "Undefined variable E0012, const reassignment E2010, declaration type mismatch E2014, return type mismatch E2021, missing return E2022, break outside loop E2024, struct missing field E2033." }
+  ]
+}
