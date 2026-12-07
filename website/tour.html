@@ -68,14 +68,27 @@
       </div>
     </section>
 
-    <section class="section">
-      <div class="container grid-2">
-        <div>
-          <h2>1. Types &amp; Variables</h2>
-          <p class="lead">IPAR supports <code>int</code> (64-bit), <code>float</code> (64-bit IEEE-754), <code>bool</code>, <code>char</code>, <code>string</code>, <code>void</code>, arrays, and structs. Use <code>let</code> for mutable bindings and <code>const</code> for immutable values.</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/compound_ops.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">fn main() {
+    <section class="docs-band">
+      <div class="container docs-shell">
+        <aside class="docs-toc" aria-label="On this page">
+          <h2>Tour Chapters</h2>
+          <ul>
+            <li><a href="#tour-vars">1. Types &amp; Variables</a></li>
+            <li><a href="#tour-fns">2. Functions &amp; Recursion</a></li>
+            <li><a href="#tour-cond">3. Conditionals</a></li>
+            <li><a href="#tour-loops">4. Loops &amp; Ranges</a></li>
+            <li><a href="#tour-strings">5. Heap Strings</a></li>
+            <li><a href="#tour-structs">6. Arrays &amp; Structs</a></li>
+          </ul>
+        </aside>
+
+        <div class="docs-article">
+          <div id="tour-vars" class="docs-section">
+            <h2>1. Types &amp; Variables</h2>
+            <p class="lead docs-prose">IPAR supports <code>int</code> (64-bit), <code>float</code> (64-bit IEEE-754), <code>bool</code>, <code>char</code>, <code>string</code>, <code>void</code>, arrays, and structs. Use <code>let</code> for mutable bindings and <code>const</code> for immutable values.</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/compound_ops.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">fn main() {
     let x = 10;
     x += 5;
     x -= 3;
@@ -88,20 +101,20 @@
     let z = ++x;
     println("x=" + to_string(x) + ", y(post)=" + to_string(y) + ", z(pre)=" + to_string(z));
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/compound_ops.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">After compound ops: 3
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/compound_ops.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">After compound ops: 3
 x=5, y(post)=3, z(pre)=5</pre>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div>
-          <h2>2. Functions &amp; Recursion</h2>
-          <p class="lead">Functions declare typed parameters and an optional <code>-&gt; ReturnType</code>. Every control-flow path in non-void functions must return a value (<code>E2022</code>).</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/math.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">fn factorial(n: int) -> int {
+          <div id="tour-fns" class="docs-section">
+            <h2>2. Functions &amp; Recursion</h2>
+            <p class="lead docs-prose">Functions declare typed parameters and an optional <code>-&gt; ReturnType</code>. Every control-flow path in non-void functions must return a value (<code>E2022</code>).</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/math.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">fn factorial(n: int) -> int {
     if n <= 1 {
         return 1;
     }
@@ -125,24 +138,20 @@ fn main() {
     print("fibonacci(7) = ");
     println(fibonacci(7));
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/math.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">factorial(5) = 120
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/math.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">factorial(5) = 120
 fibonacci(7) = 13</pre>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <section class="section">
-      <div class="container grid-2">
-        <div>
-          <h2>3. Conditionals (<code>if</code> / <code>else</code>)</h2>
-          <p class="lead">Conditions require boolean expressions (<code>E2017</code>), and <code>&amp;&amp;</code> / <code>||</code> short-circuit cleanly at runtime.</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/condition.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">fn main() {
+          <div id="tour-cond" class="docs-section">
+            <h2>3. Conditionals (<code>if</code> / <code>else</code>)</h2>
+            <p class="lead docs-prose">Conditions require boolean expressions (<code>E2017</code>), and <code>&amp;&amp;</code> / <code>||</code> short-circuit cleanly at runtime.</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/condition.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">fn main() {
     let x: int = 10;
 
     if x > 5 {
@@ -151,19 +160,19 @@ fibonacci(7) = 13</pre>
         print("Smaller");
     }
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/condition.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">Greater</pre>
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/condition.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">Greater</pre>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div>
-          <h2>4. Loops &amp; Ranges (<code>while</code>, <code>for .. in</code>)</h2>
-          <p class="lead"><code>for i in start..end</code> iterates over half-open integer intervals, with <code>break</code> and <code>continue</code> supported.</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/loop.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">fn main() {
+          <div id="tour-loops" class="docs-section">
+            <h2>4. Loops &amp; Ranges (<code>while</code>, <code>for .. in</code>)</h2>
+            <p class="lead docs-prose"><code>for i in start..end</code> iterates over half-open integer intervals, with <code>break</code> and <code>continue</code> supported.</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/loop.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">fn main() {
     let count = 0;
     while count < 5 {
         count = count + 1;
@@ -178,24 +187,20 @@ fibonacci(7) = 13</pre>
     }
     println();
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/loop.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">While count: 5
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/loop.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">While count: 5
 For loop: 0 1 2 3 4 </pre>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <section class="section">
-      <div class="container grid-2">
-        <div>
-          <h2>5. Heap Strings &amp; Stdlib</h2>
-          <p class="lead">Strings support concatenation (<code>+</code>), comparisons (<code>==</code>, <code>&lt;</code>), indexing, slicing via <code>substring</code>, and helpers in <code>stdlib/string.ipar</code>.</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/string_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">import "stdlib/string.ipar";
+          <div id="tour-strings" class="docs-section">
+            <h2>5. Heap Strings &amp; Stdlib</h2>
+            <p class="lead docs-prose">Strings support concatenation (<code>+</code>), comparisons (<code>==</code>, <code>&lt;</code>), indexing, slicing via <code>substring</code>, and helpers in <code>stdlib/string.ipar</code>.</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/string_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">import "stdlib/string.ipar";
 
 fn main() {
     let greeting = "Hello, " + "IPAR!";
@@ -211,9 +216,9 @@ fn main() {
     println(label);
     println("Compare 'apple' < 'banana': " + to_string("apple" < "banana"));
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/string_demo.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">Text: Hello, IPAR!
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/string_demo.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">Text: Hello, IPAR!
 Length: 12
 First char: H
 Slice: IPAR
@@ -221,16 +226,16 @@ Starts with Hello? true
 Contains IPAR? true
 Answer=84
 Compare 'apple' &lt; 'banana': true</pre>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div>
-          <h2>6. Arrays &amp; Structs</h2>
-          <p class="lead">Use dynamic <code>[T]</code> or fixed <code>[T; N]</code> bounds-checked arrays and composite <code>struct</code> types.</p>
-          <div class="code-box">
-            <div class="code-head"><span>examples/struct_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-            <pre class="code-body"><code class="language-ipar">struct Point {
+          <div id="tour-structs" class="docs-section">
+            <h2>6. Arrays &amp; Structs</h2>
+            <p class="lead docs-prose">Use dynamic <code>[T]</code> or fixed <code>[T; N]</code> bounds-checked arrays and composite <code>struct</code> types.</p>
+            <div class="code-box">
+              <div class="code-head"><span>examples/struct_demo.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body"><code class="language-ipar">struct Point {
     x: int,
     y: int,
 }
@@ -260,10 +265,11 @@ fn main() {
     translate(r.origin, 5, -1);
     println("Moved origin: " + to_string(r.origin.x) + ", " + to_string(r.origin.y));
 }</code></pre>
-            <div class="output-panel">
-              <div class="output-label"><span>$ iparc run examples/struct_demo.ipar</span><span>exit 0</span></div>
-              <pre class="output-pre">Area: 40
+              <div class="output-panel">
+                <div class="output-label"><span class="output-prompt">$ iparc run examples/struct_demo.ipar</span><span class="output-meta"><span>sample output</span><span>exit 0</span></span></div>
+                <pre class="output-pre">Area: 40
 Moved origin: 7, 2</pre>
+              </div>
             </div>
           </div>
         </div>

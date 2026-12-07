@@ -68,30 +68,43 @@
       </div>
     </section>
 
-    <section class="section">
-      <div class="container table-wrap">
-        <table>
-          <thead><tr><th>Directory</th><th>Core Classes</th><th>Responsibility</th></tr></thead>
-          <tbody>
-            <tr><td><code>compiler/src/diagnostics/</code></td><td><code>DiagnosticEngine</code></td><td>Multi-file source registry, line caching, TTY/<code>NO_COLOR</code> detection, caret spans for <code>E0001</code>&ndash;<code>E0009</code>, <code>E1001</code>&ndash;<code>E1009</code>, <code>E0012</code>&ndash;<code>E0013</code>, <code>E2001</code>&ndash;<code>E2035</code>, and <code>W0001</code>.</td></tr>
-            <tr><td><code>compiler/src/driver/</code></td><td><code>Driver</code>, <code>Formatter</code>, <code>Process</code></td><td>CLI dispatch, multi-file <code>import</code> cycle checks (<code>E1008</code>/<code>E1009</code>), <code>iparc fmt</code>, <code>iparc repl</code>, and safe <code>execvp</code> subprocess calls.</td></tr>
-            <tr><td><code>compiler/src/lexer/</code></td><td><code>Lexer</code>, <code>Token</code></td><td><code>unsigned char</code>-safe token scanning for literals, operators, and comments.</td></tr>
-            <tr><td><code>compiler/src/ast/</code> &amp; <code>parser/</code></td><td><code>Parser</code>, AST nodes</td><td>Recursive-descent declarations + Pratt expression precedence with error recovery.</td></tr>
-            <tr><td><code>compiler/src/semantic/</code></td><td><code>SemanticAnalyzer</code></td><td>Struct/global/function resolution, local inference, bounds &amp; immutability checks, return-path exhaustiveness (<code>E2022</code>).</td></tr>
-            <tr><td><code>compiler/src/ir/</code></td><td><code>IRGenerator</code></td><td>3-address SSA-style IR with hoisted entry-block <code>Alloca</code> instructions and short-circuit <code>&amp;&amp;</code>/<code>||</code> lowering.</td></tr>
-            <tr><td><code>compiler/src/codegen/</code></td><td><code>LLVMIRCodeGen</code>, <code>ARM64CodeGen</code></td><td>Default host-triple LLVM IR backend plus experimental integer-only AAPCS64 assembly emitter.</td></tr>
-            <tr><td><code>compiler/src/object/</code> &amp; <code>linker/</code></td><td><code>AssemblerDriver</code>, <code>Linker</code></td><td>Invokes <code>clang</code> to compile IR/asm and statically links <code>runtime/libipar_runtime.a</code>.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <section class="docs-band">
+      <div class="container docs-shell">
+        <aside class="docs-toc" aria-label="On this page">
+          <h2>Compiler Passes</h2>
+          <ul>
+            <li><a href="#passes">Pass Architecture</a></li>
+            <li><a href="#emit-ir">Inspecting IPAR IR</a></li>
+          </ul>
+        </aside>
 
-    <section class="section">
-      <div class="container">
-        <h2>Inspecting Compiler Output</h2>
-        <div class="code-box">
-          <div class="code-head"><span>$ iparc emit-ir examples/hello.ipar</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre class="code-body">; IPAR Intermediate Representation
+        <div class="docs-article">
+          <div id="passes" class="docs-section">
+            <h2>Pass Architecture</h2>
+            <p class="lead docs-prose">Each compilation unit moves sequentially through deterministic C++20 passes from source tokens to LLVM IR or AAPCS64 assembly before linking <code>libipar_runtime.a</code>.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Directory</th><th>Core Classes</th><th>Responsibility</th></tr></thead>
+                <tbody>
+                  <tr><td><code>compiler/src/diagnostics/</code></td><td><code>DiagnosticEngine</code></td><td>Multi-file source registry, line caching, TTY/<code>NO_COLOR</code> detection, caret spans for <code>E0001</code>&ndash;<code>E0009</code>, <code>E1001</code>&ndash;<code>E1009</code>, <code>E0012</code>&ndash;<code>E0013</code>, <code>E2001</code>&ndash;<code>E2035</code>, and <code>W0001</code>.</td></tr>
+                  <tr><td><code>compiler/src/driver/</code></td><td><code>Driver</code>, <code>Formatter</code>, <code>Process</code></td><td>CLI dispatch, multi-file <code>import</code> cycle checks (<code>E1008</code>/<code>E1009</code>), <code>iparc fmt</code>, <code>iparc repl</code>, and safe <code>execvp</code> subprocess calls.</td></tr>
+                  <tr><td><code>compiler/src/lexer/</code></td><td><code>Lexer</code>, <code>Token</code></td><td><code>unsigned char</code>-safe token scanning for literals, operators, and comments.</td></tr>
+                  <tr><td><code>compiler/src/ast/</code> &amp; <code>parser/</code></td><td><code>Parser</code>, AST nodes</td><td>Recursive-descent declarations + Pratt expression precedence with error recovery.</td></tr>
+                  <tr><td><code>compiler/src/semantic/</code></td><td><code>SemanticAnalyzer</code></td><td>Struct/global/function resolution, local inference, bounds &amp; immutability checks, return-path exhaustiveness (<code>E2022</code>).</td></tr>
+                  <tr><td><code>compiler/src/ir/</code></td><td><code>IRGenerator</code></td><td>3-address SSA-style IR with hoisted entry-block <code>Alloca</code> instructions and short-circuit <code>&amp;&amp;</code>/<code>||</code> lowering.</td></tr>
+                  <tr><td><code>compiler/src/codegen/</code></td><td><code>LLVMIRCodeGen</code>, <code>ARM64CodeGen</code></td><td>Default host-triple LLVM IR backend plus experimental integer-only AAPCS64 assembly emitter.</td></tr>
+                  <tr><td><code>compiler/src/object/</code> &amp; <code>linker/</code></td><td><code>AssemblerDriver</code>, <code>Linker</code></td><td>Invokes <code>clang</code> to compile IR/asm and statically links <code>runtime/libipar_runtime.a</code>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="emit-ir" class="docs-section">
+            <h2>Inspecting Compiler Output</h2>
+            <p class="lead docs-prose">Use <code>iparc emit-ir</code> to print target-independent 3-address SSA IR before backend lowering.</p>
+            <div class="code-box">
+              <div class="code-head"><span>$ iparc emit-ir examples/hello.ipar</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre class="code-body">; IPAR Intermediate Representation
 ; Target-independent IR
 
 ; String Literals
@@ -102,6 +115,8 @@ entry:
     call void @print_string(l_.str.0)
     ret void
 }</pre>
+            </div>
+          </div>
         </div>
       </div>
     </section>
