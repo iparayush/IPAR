@@ -135,23 +135,41 @@ fibonacci(7) = 13</pre>
 
     <section class="section" aria-labelledby="why-heading">
       <div class="container">
+        <p class="section-label">// WHY</p>
         <h2 id="why-heading">Why IPAR</h2>
         <div class="grid-4">
-          <article class="card">
+          <article class="card why-card">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
             <h3>Readable syntax</h3>
-            <p>Clean braces, explicit <code>fn</code> signatures, half-open <code>a..b</code> ranges, structs, and deterministic formatting via <code>iparc fmt</code>.</p>
+            <p>Explicit <code>fn</code> signatures, half-open <code>a..b</code> ranges, structs, and <code>iparc fmt</code> source formatting.</p>
           </article>
-          <article class="card">
+          <article class="card why-card">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
             <h3>Static typing + inference</h3>
-            <p>Local and global type inference with strict compile-time checks (<code>E0001</code>&ndash;<code>E2035</code>) and exhaustive return validation.</p>
+            <p>Local type inference, compile-time diagnostics (<code>E0001</code>&ndash;<code>E0013</code>, <code>E1001</code>&ndash;<code>E1009</code>, <code>E2001</code>&ndash;<code>E2035</code>), and return-path checks.</p>
           </article>
-          <article class="card">
-            <h3>Native code via LLVM</h3>
-            <p>Lowers target-independent IPAR IR to LLVM IR and links <code>libipar_runtime.a</code> with host <code>clang -O0..-O3</code>.</p>
+          <article class="card why-card">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+              <rect x="9" y="9" width="6" height="6"></rect>
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+            </svg>
+            <h3>Native LLVM binaries</h3>
+            <p>Lowers IPAR IR to host LLVM IR and links <code>libipar_runtime.a</code> with <code>clang -O0..-O3</code>.</p>
           </article>
-          <article class="card">
+          <article class="card why-card">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
             <h3>Full compiler book</h3>
-            <p>Ships with a 30-chapter book walking step-by-step from lexer and AST to SSA IR, assembly, linking, and machine code.</p>
+            <p>Includes a 30-chapter book walking from lexer and AST to SSA IR, assembly, and linking.</p>
           </article>
         </div>
       </div>

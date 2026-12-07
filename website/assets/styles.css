@@ -472,11 +472,42 @@ pre code {
   gap: 1rem;
 }
 
+@media (max-width: 1099px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.2rem;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.why-card:hover,
+.why-card:focus-within {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-panel);
+}
+
+.card-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  flex-shrink: 0;
 }
 
 .card h2,

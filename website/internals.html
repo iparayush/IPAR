@@ -73,7 +73,7 @@
         <table>
           <thead><tr><th>Directory</th><th>Core Classes</th><th>Responsibility</th></tr></thead>
           <tbody>
-            <tr><td><code>compiler/src/diagnostics/</code></td><td><code>DiagnosticEngine</code></td><td>Multi-file source registry, line caching, TTY/<code>NO_COLOR</code> detection, caret spans for <code>E0001</code>&ndash;<code>E2035</code> &amp; <code>W0001</code>.</td></tr>
+            <tr><td><code>compiler/src/diagnostics/</code></td><td><code>DiagnosticEngine</code></td><td>Multi-file source registry, line caching, TTY/<code>NO_COLOR</code> detection, caret spans for <code>E0001</code>&ndash;<code>E0009</code>, <code>E1001</code>&ndash;<code>E1009</code>, <code>E0012</code>&ndash;<code>E0013</code>, <code>E2001</code>&ndash;<code>E2035</code>, and <code>W0001</code>.</td></tr>
             <tr><td><code>compiler/src/driver/</code></td><td><code>Driver</code>, <code>Formatter</code>, <code>Process</code></td><td>CLI dispatch, multi-file <code>import</code> cycle checks (<code>E1008</code>/<code>E1009</code>), <code>iparc fmt</code>, <code>iparc repl</code>, and safe <code>execvp</code> subprocess calls.</td></tr>
             <tr><td><code>compiler/src/lexer/</code></td><td><code>Lexer</code>, <code>Token</code></td><td><code>unsigned char</code>-safe token scanning for literals, operators, and comments.</td></tr>
             <tr><td><code>compiler/src/ast/</code> &amp; <code>parser/</code></td><td><code>Parser</code>, AST nodes</td><td>Recursive-descent declarations + Pratt expression precedence with error recovery.</td></tr>
