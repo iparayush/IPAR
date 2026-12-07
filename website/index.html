@@ -177,6 +177,7 @@ fibonacci(7) = 13</pre>
 
     <section class="section" aria-labelledby="install-heading">
       <div class="container">
+        <p class="section-label">// INSTALL</p>
         <h2 id="install-heading">Install IPAR</h2>
         <div class="code-box">
           <div class="tabs" role="tablist" aria-label="Installation methods">
@@ -201,6 +202,7 @@ brew install --build-from-source ./packaging/homebrew/ipar.rb</pre>
     <section class="section" aria-labelledby="pipeline-heading">
       <div class="container grid-2" style="align-items:center;">
         <div>
+          <p class="section-label">// PIPELINE</p>
           <h2 id="pipeline-heading">See how it works</h2>
           <p class="lead">
             Every compilation runs through a clean, inspectable pipeline implemented in C++20. Use <code>iparc emit-ir</code>, <code>emit-llvm</code>, or <code>emit-asm</code> to inspect any stage.
@@ -249,6 +251,7 @@ brew install --build-from-source ./packaging/homebrew/ipar.rb</pre>
 
     <section class="section" aria-labelledby="try-heading">
       <div class="container">
+        <p class="section-label">// TRY IT</p>
         <h2 id="try-heading">Try it (sample output)</h2>
         <p class="lead">
           IPAR compiles natively to machine code on your host, so this browser page shows verified pre-recorded outputs from <code>iparc run</code>. <a href="get-started.html" style="color:var(--accent-text);text-decoration:underline;">Install IPAR locally</a> to compile and run your own programs.
@@ -278,6 +281,7 @@ brew install --build-from-source ./packaging/homebrew/ipar.rb</pre>
 
     <section class="section" aria-labelledby="roadmap-strip">
       <div class="container">
+        <p class="section-label">// ROADMAP</p>
         <h2 id="roadmap-strip">Status &amp; Roadmap</h2>
         <div class="grid-3">
           <article class="card">
@@ -298,14 +302,39 @@ brew install --build-from-source ./packaging/homebrew/ipar.rb</pre>
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</div>
-      <div class="footer-links">
-        <a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub</a>
-        <a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
-        <a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a>
-        <a href="book.html">Book PDF</a>
-        <a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a>
+    <div class="container">
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="get-started.html">Get Started</a></li>
+            <li><a href="internals.html">Compiler Internals</a></li>
+            <li><a href="roadmap.html">Roadmap</a></li>
+            <li><a href="https://github.com/iparayush/IPAR/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h2>Docs</h2>
+          <ul>
+            <li><a href="tour.html">Language Tour</a></li>
+            <li><a href="reference.html">Reference &amp; Grammar</a></li>
+            <li><a href="examples.html">Examples Gallery</a></li>
+            <li><a href="book.html">The IPAR Book (PDF)</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h2>Community</h2>
+          <ul>
+            <li><a href="https://github.com/iparayush/IPAR" target="_blank" rel="noreferrer">GitHub Repository</a></li>
+            <li><a href="https://github.com/iparayush/IPAR/issues" target="_blank" rel="noreferrer">Issues</a></li>
+            <li><a href="https://github.com/iparayush/IPAR/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Contributing</a></li>
+            <li><a href="https://github.com/iparayush/IPAR/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span><strong>IPAR</strong> <span data-site-version>0.1.0-alpha</span> &middot; MIT License</span>
+        <a href="#main">Back to top &uarr;</a>
       </div>
     </div>
   </footer>
