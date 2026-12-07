@@ -20,6 +20,12 @@
   }
 
   function resolveInitialTheme() {
+    try {
+      const q = new URLSearchParams(window.location.search).get("theme");
+      if (q === "light" || q === "dark") return q;
+    } catch {
+      // Ignore URLSearchParams errors
+    }
     const saved = safeGetStorage(THEME_KEY);
     if (saved === "light" || saved === "dark") return saved;
     if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
